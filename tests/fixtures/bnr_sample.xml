@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hand-written sample of the BNR feed layout. TODO(verify) against a real download. -->
+<DataSet xmlns="http://www.bnr.ro/xsd">
+  <Header><Publisher>National Bank of Romania</Publisher></Header>
+  <Body>
+    <Subject>Reference rates</Subject>
+    <OrigCurrency>RON</OrigCurrency>
+    <Cube date="2026-12-11">
+      <Rate currency="EUR">5.0900</Rate>
+      <Rate currency="USD">4.3500</Rate>
+      <Rate currency="HUF" multiplier="100">1.3000</Rate>
+    </Cube>
+  </Body>
+</DataSet>
