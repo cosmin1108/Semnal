@@ -48,10 +48,10 @@ Baza DuckDB locală (`data/semnal.duckdb`) nu intră în git. Sursa comună e ex
 
 | Sursă | Ingestor | Stare |
 | --- | --- | --- |
-| INS – comunicate (IPC, PIB semnal) | `ins_press` | TODO: URL-urile și structura XLS |
+| INS – comunicate (IPC, PIB semnal & provizoriu) | `ins_press` | verificat pe `insse.ro` (IPC din 2015, PIB semnal & provizoriu cu vintage real) |
 | INS – TEMPO Online | `ins_tempo` | TODO: codurile matricelor |
-| BNR – curs de referință | `bnr` | parser scris; TODO: verificat URL-ul și formatul pe un fișier real |
-| Eurostat – IAPC România | `eurostat` | parser JSON-stat scris; TODO: verificat codurile de dataset |
+| BNR – curs de referință | `bnr` | verificat pe `curs.bnr.ro` (feed 10 zile + arhivă anuală din 2005) |
+| Eurostat – IAPC România | `eurostat` | verificat pe API JSON-stat (`prc_hicp_minr`, `TOTAL`, `RCH_A`) |
 | CE – ESI și încrederea consumatorilor | `ec_esi` | TODO: fișierul și coloanele pentru România |
 
 Regulă: nicio serie nu primește `verified=True` până nu e verificată de mână la sursă.
@@ -64,15 +64,17 @@ Ingestorii neimplementați sunt săriți cu un avertisment, nu opresc rularea.
 - Cod, nume de variabile și comentarii în engleză; documentația pentru utilizatori în română.
 - Scopul de lansare: nowcast inflație, nowcast PIB, tabloul de acuratețe, „Ce a mișcat estimarea”, date deschise.
 
-## Roadmap
+## Strategia și roadmap-ul
 
-1. **Datele** – ingestie automată, stocare DuckDB. *Gata când:* o comandă aduce toate seriile la zi.
-2. **Vintage-uri și benchmark-uri** – istoricul a ce se știa la fiecare dată, tabel de erori 2010–prezent.
-3. **Modelul de inflație** – pe componente, plus calendarul de măsuri.
-4. **Modelul de PIB** – bridge, MIDAS, model cu factori, ansamblu.
-5. **Live, în privat** – rulare săptămânală, prima versiune de site.
-6. **Pregătirea lansării** – site final, pachet Python, metodologie.
+Detaliile complete despre poziționare, sursele extinse de date, arhitectura modelelor și planul de lansare publică sunt în [docs/strategy.md](docs/strategy.md).
+
+1. **Datele și calendarul fiscal** – ingestie automată pentru toate sursele verificate (INS, BNR, Eurostat, CE-ESI, carburanți, energie, piața auto) + `calendar/administrative_measures.csv` (`2010–prezent`). *Gata când:* o comandă aduce toate seriile la zi.
+2. **Vintage-uri și benchmark-uri** – istoricul a ce se știa la fiecare dată, simulare *ragged edge* (`T-30`, `T-14`, `T-7`, `T-2`) și tabel de erori `2010–prezent` pe `first_release` și `latest`.
+3. **Modelul de inflație** – *bottom-up* pe componente, plus calendarul de măsuri administrative.
+4. **Modelul de PIB** – bridge, MIDAS, model cu factori (DFM/Kalman + *news decomposition*), ansamblu.
+5. **Live, site public și lansare** – rulare săptămânală + în zilele de comunicat INS, site static generat în CI, carduri grafice și date deschise.
 
 ## Licență
 
-Nedecisă încă (cod open-source sau doar date și metodologie publice). Până atunci repository-ul e privat.
+- **Cod:** [MIT](https://opensource.org/licenses/MIT)
+- **Date (`data/parquet/`) și metodologie:** [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)
