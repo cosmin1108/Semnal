@@ -6,6 +6,13 @@ import argparse
 import logging
 import sys
 
+from semnal.backtest import (
+    BENCHMARK_TARGETS,
+    audit_vintages,
+    ragged_edge_snapshot,
+    run_benchmark_backtest,
+    summarize_benchmarks,
+)
 from semnal.config import DB_PATH, PARQUET_DIR
 from semnal.ingestion import INGESTORS, get_ingestor
 from semnal.storage import VintageStore
@@ -65,6 +72,63 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_audit(args: argparse.Namespace) -> int:
+    with VintageStore(args.db) as store:
+        aud = audit_vintages(store)
+        if args.ragged_edge:
+            re_df = ragged_edge_snapshot(store, target_series_id=args.ragged_edge)
+            print(re_df.to_string(index=False))
+            return 0
+    summary = (
+        aud.groupby(["source", "vintage_regime", "lookahead_risk"], dropna=False)
+        .agg(
+            n_series=("series_id", "count"),
+            min_hist_yr=("history_years", "min"),
+            max_hist_yr=("history_years", "max"),
+            med_lag_d=("observed_med_lag_days", "median"),
+        )
+        .reset_index()
+    )
+    print("=== Source Vintage Audit ===")
+    print(summary.to_string(index=False))
+    if args.full:
+        print("\n=== Per-Series Audit ===")
+        cols = [
+            "series_id",
+            "source",
+            "freq",
+            "n_obs",
+            "n_vintages",
+            "history_years",
+            "vintage_regime",
+            "lookahead_risk",
+            "typical_lag_days",
+            "observed_med_lag_days",
+        ]
+        print(aud[cols].to_string(index=False))
+    return 0
+
+
+def cmd_benchmark(args: argparse.Namespace) -> int:
+    targets = tuple(args.target) if args.target else BENCHMARK_TARGETS
+    with VintageStore(args.db) as store:
+        preds = run_benchmark_backtest(store, targets=targets)
+    summary = summarize_benchmarks(preds)
+    if summary.empty:
+        print("no benchmark predictions generated: run `semnal ingest --backfill` first")
+        return 1
+    display = summary.copy()
+    for col in ("rmse", "mae", "rel_rmse_vs_rw", "rel_rmse_vs_ar1", "dm_stat_vs_rw", "dm_p_vs_rw"):
+        display[col] = display[col].map(lambda x: f"{x:.3f}" if x == x else "-")
+    print(display.to_string(index=False))
+    if args.save:
+        PARQUET_DIR.mkdir(parents=True, exist_ok=True)
+        preds.to_parquet(PARQUET_DIR / "benchmark_predictions.parquet", index=False)
+        summary.to_parquet(PARQUET_DIR / "benchmark_summary.parquet", index=False)
+        log.info("saved benchmark Parquet outputs to %s", PARQUET_DIR)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     parser = argparse.ArgumentParser(prog="semnal")
@@ -82,6 +146,22 @@ def main(argv: list[str] | None = None) -> int:
 
     p_status = sub.add_parser("status", help="show what is stored per series")
     p_status.set_defaults(func=cmd_status)
+
+    p_audit = sub.add_parser("audit", help="audit vintage regimes, release lags, and ragged edge")
+    p_audit.add_argument("--full", action="store_true", help="print per-series audit table")
+    p_audit.add_argument(
+        "--ragged-edge",
+        metavar="SERIES_ID",
+        help="show simulated T-30/14/7/2 availability before target release",
+    )
+    p_audit.set_defaults(func=cmd_audit)
+
+    p_bench = sub.add_parser("benchmark", help="run rolling-origin benchmark suite (2015-2026)")
+    p_bench.add_argument("--target", action="append", choices=BENCHMARK_TARGETS)
+    p_bench.add_argument(
+        "--save", action="store_true", help="save predictions & summary to Parquet"
+    )
+    p_bench.set_defaults(func=cmd_benchmark)
 
     args = parser.parse_args(argv)
     return args.func(args)

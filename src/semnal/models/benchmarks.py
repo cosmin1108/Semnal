@@ -24,9 +24,12 @@ def historical_mean(history: pd.Series, h: int = 1) -> float:
     return float(history.dropna().mean())
 
 
-def seasonal_mean(history: pd.Series, h: int = 1, period: int = 12) -> float:
+def seasonal_mean(history: pd.Series, h: int = 1, period: int | None = None) -> float:
     """Mean of past values in the same season (month or quarter) as the target."""
     y = history.dropna()
+    if period is None:
+        median_days = y.index.to_series().diff().dt.days.median()
+        period = 4 if pd.notna(median_days) and median_days >= 45 else 12
     target_pos = len(y) - 1 + h
     same_season = y.iloc[[i for i in range(len(y)) if (target_pos - i) % period == 0]]
     return float(same_season.mean()) if len(same_season) else float(y.mean())
