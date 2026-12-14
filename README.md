@@ -51,9 +51,12 @@ Baza DuckDB locală (`data/semnal.duckdb`) nu intră în git. Sursa comună e ex
 | INS – comunicate (IPC, PIB semnal & provizoriu) | `ins_press` | verificat pe `insse.ro` (IPC din 2015, PIB semnal & provizoriu cu vintage real) |
 | INS – activitate, salarii & comerț | `ins_tempo` | verificat (`sts_inpr_m`, `sts_trtu_m`, `sts_copr_m`, `une_rt_m`, `ei_eteu27_2020_m`, `COM1072`, `FOM105I`, salarii 2005+) |
 | BNR – curs de referință | `bnr` | verificat pe `curs.bnr.ro` (feed 10 zile + arhivă anuală din 2005) |
-| Eurostat – IAPC, PIB & industrie UE | `eurostat` | verificat pe API JSON-stat (`prc_hicp_minr`, `namq_10_gdp`, `sts_inpr_m`) |
+| Eurostat – IAPC, PIB, dobânzi & energie RO | `eurostat` | verificat pe API JSON-stat (`prc_hicp_minr`, `namq_10_gdp`, `sts_inpr_m`, `irt_st_m`, `irt_lt_mcby_m`, `nrg_cb_em`, `sts_trtu_m`) |
 | CE – ESI, încredere și așteptări prețuri | `ec_esi` | verificat pe API Eurostat DG ECFIN (`ei_bssi_m_r2`, `ei_bs*`) |
 | CE – Weekly Oil Bulletin (carburanți RO) | `ec_oil` | verificat pe `energy.ec.europa.eu` (prețuri săptămânale RON/L din 2007) |
+| FAO – Indicele global al prețurilor alimentare | `fao` | verificat pe `fao.org` (indice agregat și 5 sub-indici lunari din 1990) |
+| România – Consum și producție energie SEN | `energy_ro` | verificat pe `energiaromaniei.ro` (medii zilnice MW din telemetria SEN) |
+| FRED – Brent și gaze naturale TTF UE | `fred` | verificat pe `fred.stlouisfed.org` (`DCOILBRENTEU` zilnic, `PNGASEUUSDM` lunar) |
 
 Regulă: nicio serie nu primește `verified=True` până nu e verificată de mână la sursă.
 Ingestorii neimplementați sunt săriți cu un avertisment, nu opresc rularea.

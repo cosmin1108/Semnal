@@ -48,6 +48,17 @@ QUERIES: dict[str, tuple[str, dict[str, str]]] = {
         "sts_inpr_m",
         {"geo": "EA20", "nace_r2": "B-D", "s_adj": "SCA", "unit": "PCH_PRE"},
     ),
+    "ro_rate_3m": ("irt_st_m", {"geo": "RO", "int_rt": "IRT_M3"}),
+    "ro_rate_6m": ("irt_st_m", {"geo": "RO", "int_rt": "IRT_M6"}),
+    "ro_yield_10y": ("irt_lt_mcby_m", {"geo": "RO", "int_rt": "MCBY"}),
+    "ro_electricity_aim_gwh": (
+        "nrg_cb_em",
+        {"geo": "RO", "nrg_bal": "AIM", "siec": "E7000", "unit": "GWH"},
+    ),
+    "ro_motor_trade_sa": (
+        "sts_trtu_m",
+        {"geo": "RO", "nace_r2": "G45", "s_adj": "SCA", "unit": "I21", "indic_bt": "VOL_SLS"},
+    ),
 }
 
 
@@ -109,6 +120,46 @@ class EurostatIngestor(Ingestor):
             "M",
             "%",
             "sts_inpr_m/EA20/B-D/PCH_PRE",
+            True,
+        ),
+        SeriesSpec(
+            "ro_rate_3m",
+            "Romania 3-month money market interest rate",
+            "M",
+            "%",
+            "irt_st_m/RO/IRT_M3",
+            True,
+        ),
+        SeriesSpec(
+            "ro_rate_6m",
+            "Romania 6-month money market interest rate",
+            "M",
+            "%",
+            "irt_st_m/RO/IRT_M6",
+            True,
+        ),
+        SeriesSpec(
+            "ro_yield_10y",
+            "Romania 10-year government bond yield (Maastricht)",
+            "M",
+            "%",
+            "irt_lt_mcby_m/RO/MCBY",
+            True,
+        ),
+        SeriesSpec(
+            "ro_electricity_aim_gwh",
+            "Romania electricity available to internal market",
+            "M",
+            "GWh",
+            "nrg_cb_em/RO/AIM/E7000",
+            True,
+        ),
+        SeriesSpec(
+            "ro_motor_trade_sa",
+            "Romania motor vehicles trade volume index (SCA, 2021=100)",
+            "M",
+            "index",
+            "sts_trtu_m/RO/G45/VOL_SLS",
             True,
         ),
     )

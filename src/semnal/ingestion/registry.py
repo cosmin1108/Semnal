@@ -4,7 +4,10 @@ from semnal.ingestion.base import Ingestor
 from semnal.ingestion.bnr import BnrFxIngestor
 from semnal.ingestion.ec_esi import EcEsiIngestor
 from semnal.ingestion.ec_oil import EcOilIngestor
+from semnal.ingestion.energy_ro import EnergyRoIngestor
 from semnal.ingestion.eurostat import EurostatIngestor
+from semnal.ingestion.fao import FaoFoodIngestor
+from semnal.ingestion.fred import FredCommoditiesIngestor
 from semnal.ingestion.ins_press import InsPressReleaseIngestor
 from semnal.ingestion.ins_tempo import InsTempoIngestor
 
@@ -17,6 +20,9 @@ INGESTORS: dict[str, type[Ingestor]] = {
         EurostatIngestor,
         EcEsiIngestor,
         EcOilIngestor,
+        FaoFoodIngestor,
+        EnergyRoIngestor,
+        FredCommoditiesIngestor,
     )
 }
 
