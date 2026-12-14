@@ -1,7 +1,8 @@
-"""Eurostat: HICP for Romania and euro-area indicators, via the JSON-stat API.
+"""Eurostat: HICP for Romania via the JSON-stat 2.0 Statistics API.
 
-TODO(verify): the API base URL, dataset codes and dimension filters below are from
-memory and must be checked against the Eurostat data browser before `verified=True`.
+Verified against ec.europa.eu on 2026-12-14. Note: Eurostat discontinued
+`prc_hicp_manr` in February 2026 and replaced it with `prc_hicp_minr`
+(ECOICOP ver. 2, dimension `coicop18=TOTAL`, `unit=RCH_A`).
 
 Vintages: the API returns the current data only, with the dataset's last update time.
 We use that update date as the vintage for values that are new or changed. Real
@@ -15,12 +16,14 @@ import pandas as pd
 
 from semnal.ingestion.base import Ingestor, SeriesSpec
 
-# TODO(verify)
 API_BASE = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"
 
-# series_id -> (dataset, filters). TODO(verify) every entry.
+# series_id -> (dataset, filters)
 QUERIES: dict[str, tuple[str, dict[str, str]]] = {
-    "eurostat_hicp_ro_yoy": ("prc_hicp_manr", {"geo": "RO", "coicop": "CP00"}),
+    "eurostat_hicp_ro_yoy": (
+        "prc_hicp_minr",
+        {"geo": "RO", "coicop18": "TOTAL", "unit": "RCH_A"},
+    ),
 }
 
 
@@ -33,8 +36,8 @@ class EurostatIngestor(Ingestor):
             name="HICP Romania, annual rate of change",
             frequency="M",
             unit="%",
-            source_code="prc_hicp_manr/CP00",
-            verified=False,
+            source_code="prc_hicp_minr/TOTAL/RCH_A",
+            verified=True,
         ),
     )
 

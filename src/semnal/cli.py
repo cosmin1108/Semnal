@@ -30,7 +30,10 @@ def cmd_ingest(args: argparse.Namespace) -> int:
                     spec.notes,
                 )
             try:
-                df = ingestor.run()
+                if args.backfill and hasattr(ingestor, "run_history"):
+                    df = ingestor.run_history()
+                else:
+                    df = ingestor.run()
             except NotImplementedError as exc:
                 log.warning("skipped %s: %s", source, exc)
                 continue
@@ -70,6 +73,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p_ingest = sub.add_parser("ingest", help="download all sources into the vintage store")
     p_ingest.add_argument("--source", action="append", choices=sorted(INGESTORS))
+    p_ingest.add_argument(
+        "--backfill", action="store_true", help="download full history where supported"
+    )
     p_ingest.add_argument("--export", action="store_true", help="also write Parquet files")
     p_ingest.add_argument("--strict", action="store_true", help="exit 1 if any source fails")
     p_ingest.set_defaults(func=cmd_ingest)

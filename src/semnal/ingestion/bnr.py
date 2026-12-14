@@ -1,23 +1,24 @@
-"""BNR: official EUR/RON (and other) reference rates, published daily.
+"""BNR: official EUR/RON and USD/RON reference rates, published daily.
 
-TODO(verify): the feed URL below must be confirmed on bnr.ro before the first live run.
-The parser expects the BNR XML layout (DataSet > Body > Cube[@date] > Rate[@currency,
-@multiplier]); tests/fixtures/bnr_sample.xml is a hand-written sample of that layout,
-so check it against a real download as well.
+Verified against curs.bnr.ro on 2026-12-14 (BNR moved XML feeds from www.bnr.ro
+to curs.bnr.ro in August 2026). The regular feed uses the 10-day XML so weekly
+runs do not miss business days; yearly XML archives exist from 2005 onward.
 """
 
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from datetime import date
 
 import httpx
 import pandas as pd
 
-from semnal.ingestion.base import Ingestor, SeriesSpec
+from semnal.ingestion.base import Ingestor, SeriesSpec, make_client
 
-# TODO(verify): daily feed URL on bnr.ro. A history feed per year also exists according
-# to BNR's site; confirm its URL before using it to backfill.
-FEED_URL = "https://www.bnr.ro/nbrfxrates.xml"
+FEED_URL = "https://curs.bnr.ro/nbrfxrates10days.xml"
+DAILY_FEED_URL = "https://curs.bnr.ro/nbrfxrates.xml"
+YEARLY_FEED_URL = "https://curs.bnr.ro/files/xml/years/nbrfxrates{year}.xml"
+FIRST_ARCHIVE_YEAR = 2005
 
 CURRENCIES = {"EUR": "bnr_eur_ron", "USD": "bnr_usd_ron"}
 
@@ -32,7 +33,7 @@ class BnrFxIngestor(Ingestor):
             frequency="D",
             unit="RON",
             source_code=cur,
-            verified=False,
+            verified=True,
         )
         for cur, sid in CURRENCIES.items()
     )
@@ -41,6 +42,37 @@ class BnrFxIngestor(Ingestor):
         resp = client.get(FEED_URL)
         resp.raise_for_status()
         return parse_bnr_xml(resp.text)
+
+    def fetch_history(
+        self,
+        client: httpx.Client,
+        start_year: int = FIRST_ARCHIVE_YEAR,
+        end_year: int | None = None,
+    ) -> pd.DataFrame:
+        """Download annual BNR XML archives from `start_year` through `end_year`."""
+        end = end_year or date.today().year
+        frames = []
+        for year in range(start_year, end + 1):
+            resp = client.get(YEARLY_FEED_URL.format(year=year))
+            resp.raise_for_status()
+            frames.append(parse_bnr_xml(resp.text))
+        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+    def run_history(
+        self,
+        client: httpx.Client | None = None,
+        start_year: int = FIRST_ARCHIVE_YEAR,
+        end_year: int | None = None,
+    ) -> pd.DataFrame:
+        own_client = client is None
+        client = client or make_client()
+        try:
+            df = self.fetch_history(client, start_year=start_year, end_year=end_year)
+        finally:
+            if own_client:
+                client.close()
+        self.validate(df)
+        return df
 
 
 def parse_bnr_xml(xml_text: str) -> pd.DataFrame:
