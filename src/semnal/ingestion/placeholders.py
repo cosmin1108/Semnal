@@ -37,15 +37,3 @@ class InsTempoIngestor(_NotYetImplemented):
         SeriesSpec("ins_construction", "Construction works volume index", "M"),
         SeriesSpec("ins_net_wage", "Average net monthly wage", "M", "RON"),
     )
-
-
-class EcEsiIngestor(_NotYetImplemented):
-    """European Commission business and consumer surveys: ESI and consumer confidence."""
-
-    source = "ec_esi"
-    vintage_note = "Vintage = EC release date (end of the reference month)."
-    todo = "TODO: find the downloadable file URL and the Romania columns, then parse."
-    series = (
-        SeriesSpec("ec_esi_ro", "Economic Sentiment Indicator, Romania", "M"),
-        SeriesSpec("ec_consumer_confidence_ro", "Consumer confidence, Romania", "M"),
-    )

@@ -2,14 +2,12 @@ from __future__ import annotations
 
 from semnal.ingestion.base import Ingestor
 from semnal.ingestion.bnr import BnrFxIngestor
+from semnal.ingestion.ec_esi import EcEsiIngestor
+from semnal.ingestion.ec_oil import EcOilIngestor
 from semnal.ingestion.eurostat import EurostatIngestor
 from semnal.ingestion.ins_press import InsPressReleaseIngestor
-from semnal.ingestion.placeholders import (
-    EcEsiIngestor,
-    InsTempoIngestor,
-)
+from semnal.ingestion.placeholders import InsTempoIngestor
 
-# Month 1 scope: INS (CPI, GDP), BNR, Eurostat, ESI.
 INGESTORS: dict[str, type[Ingestor]] = {
     cls.source: cls
     for cls in (
@@ -18,6 +16,7 @@ INGESTORS: dict[str, type[Ingestor]] = {
         BnrFxIngestor,
         EurostatIngestor,
         EcEsiIngestor,
+        EcOilIngestor,
     )
 }
 
