@@ -49,7 +49,7 @@ Baza DuckDB locală (`data/semnal.duckdb`) nu intră în git. Sursa comună e ex
 | Sursă | Ingestor | Stare |
 | --- | --- | --- |
 | INS – comunicate (IPC, PIB semnal & provizoriu) | `ins_press` | verificat pe `insse.ro` (IPC din 2015, PIB semnal & provizoriu cu vintage real) |
-| INS – TEMPO Online | `ins_tempo` | TODO: codurile matricelor |
+| INS – activitate, salarii & comerț | `ins_tempo` | verificat (`sts_inpr_m`, `sts_trtu_m`, `sts_copr_m`, `une_rt_m`, `ei_eteu27_2020_m`, `COM1072`, `FOM105I`, salarii 2005+) |
 | BNR – curs de referință | `bnr` | verificat pe `curs.bnr.ro` (feed 10 zile + arhivă anuală din 2005) |
 | Eurostat – IAPC, PIB & industrie UE | `eurostat` | verificat pe API JSON-stat (`prc_hicp_minr`, `namq_10_gdp`, `sts_inpr_m`) |
 | CE – ESI, încredere și așteptări prețuri | `ec_esi` | verificat pe API Eurostat DG ECFIN (`ei_bssi_m_r2`, `ei_bs*`) |

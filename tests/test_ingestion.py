@@ -16,9 +16,10 @@ from semnal.ingestion.ins_press import (
     parse_ins_gdp_excel,
     parse_tag_page,
 )
+from semnal.ingestion.ins_tempo import InsTempoIngestor, parse_gov2_rows, parse_ins_wage_html
 
 FIXTURES = Path(__file__).parent / "fixtures"
-VERIFIED_SOURCES = {"bnr", "eurostat", "ins_press", "ec_esi", "ec_oil"}
+VERIFIED_SOURCES = {"bnr", "eurostat", "ins_press", "ins_tempo", "ec_esi", "ec_oil"}
 
 
 def _xlsx_bytes(sheets: dict[str, list[list[object]]]) -> bytes:
@@ -206,6 +207,34 @@ def test_ec_oil_extract_url_and_parse_excel():
     assert all(v == date(2026, 12, 10) for v in df["vintage_date"])
 
 
+def test_ins_wage_html_and_gov2_parsers():
+    html = """
+    <table>
+      <tr><td>2004</td><td>5.771.049</td><td>5.477.573</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>2005*)</td><td>723</td><td>674</td><td>708</td><td>743</td><td>720</td><td>722</td><td>730</td><td>734</td><td>736</td><td>742</td><td>774</td><td>848</td></tr>
+      <tr><td>2026</td><td>5518</td><td>5557</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    </table>
+    """
+    wdf = parse_ins_wage_html(html, vintage_date=date(2026, 12, 14))
+    assert len(wdf) == 14
+    assert wdf.iloc[0]["period"] == date(2005, 1, 1)
+    assert wdf.iloc[0]["value"] == pytest.approx(723.0)
+    assert wdf.iloc[-1]["period"] == date(2026, 2, 1)
+    assert wdf.iloc[-1]["value"] == pytest.approx(5557.0)
+
+    gov2 = parse_gov2_rows(
+        {
+            "columns": ["ECON_ACTIVITY", "TIME_PERIOD", "UNIT_MEASURE", "VALUE"],
+            "rows": [["TOTAL ECONOMIE", "2026-09", "Mii persoane", 5091.8]],
+        },
+        series_id="ins_employees",
+        vintage_date=date(2026, 11, 12),
+    )
+    assert len(gov2) == 1
+    assert gov2.iloc[0]["period"] == date(2026, 9, 1)
+    assert gov2.iloc[0]["value"] == pytest.approx(5091.8)
+
+
 def test_month_one_sources_are_registered():
     assert {"ins_press", "ins_tempo", "bnr", "eurostat", "ec_esi"} <= set(INGESTORS)
 
@@ -248,3 +277,13 @@ def test_live_verified_ingestors():
     oil_df = EcOilIngestor().run()
     assert not oil_df.empty
     assert {"ec_oil_ro_euro95_ron", "ec_oil_ro_diesel_ron"} <= set(oil_df["series_id"])
+
+    tempo_df = InsTempoIngestor().run()
+    assert not tempo_df.empty
+    assert {
+        "ins_industrial_production",
+        "ins_retail_trade",
+        "ins_construction",
+        "ins_net_wage",
+        "ins_unemployment_rate",
+    } <= set(tempo_df["series_id"])

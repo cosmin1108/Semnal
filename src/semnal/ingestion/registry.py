@@ -6,7 +6,7 @@ from semnal.ingestion.ec_esi import EcEsiIngestor
 from semnal.ingestion.ec_oil import EcOilIngestor
 from semnal.ingestion.eurostat import EurostatIngestor
 from semnal.ingestion.ins_press import InsPressReleaseIngestor
-from semnal.ingestion.placeholders import InsTempoIngestor
+from semnal.ingestion.ins_tempo import InsTempoIngestor
 
 INGESTORS: dict[str, type[Ingestor]] = {
     cls.source: cls
