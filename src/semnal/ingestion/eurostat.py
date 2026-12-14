@@ -1,8 +1,8 @@
-"""Eurostat: HICP for Romania via the JSON-stat 2.0 Statistics API.
+"""Eurostat: HICP components for Romania and Euro Area macro indicators via JSON-stat 2.0.
 
 Verified against ec.europa.eu on 2026-12-14. Note: Eurostat discontinued
 `prc_hicp_manr` in February 2026 and replaced it with `prc_hicp_minr`
-(ECOICOP ver. 2, dimension `coicop18=TOTAL`, `unit=RCH_A`).
+(ECOICOP ver. 2, dimension `coicop18`, `unit=RCH_A`).
 
 Vintages: the API returns the current data only, with the dataset's last update time.
 We use that update date as the vintage for values that are new or changed. Real
@@ -24,6 +24,30 @@ QUERIES: dict[str, tuple[str, dict[str, str]]] = {
         "prc_hicp_minr",
         {"geo": "RO", "coicop18": "TOTAL", "unit": "RCH_A"},
     ),
+    "eurostat_hicp_ro_food_yoy": (
+        "prc_hicp_minr",
+        {"geo": "RO", "coicop18": "FOOD", "unit": "RCH_A"},
+    ),
+    "eurostat_hicp_ro_energy_yoy": (
+        "prc_hicp_minr",
+        {"geo": "RO", "coicop18": "NRG", "unit": "RCH_A"},
+    ),
+    "eurostat_hicp_ro_goods_yoy": (
+        "prc_hicp_minr",
+        {"geo": "RO", "coicop18": "IGD_NNRG", "unit": "RCH_A"},
+    ),
+    "eurostat_hicp_ro_services_yoy": (
+        "prc_hicp_minr",
+        {"geo": "RO", "coicop18": "SERV", "unit": "RCH_A"},
+    ),
+    "eurostat_gdp_ea_qoq_sa": (
+        "namq_10_gdp",
+        {"geo": "EA20", "unit": "CLV_PCH_PRE", "s_adj": "SCA", "na_item": "B1GQ"},
+    ),
+    "eurostat_ip_ea_mom_sa": (
+        "sts_inpr_m",
+        {"geo": "EA20", "nace_r2": "B-D", "s_adj": "SCA", "unit": "PCH_PRE"},
+    ),
 }
 
 
@@ -32,24 +56,78 @@ class EurostatIngestor(Ingestor):
     vintage_note = "Vintage = dataset 'updated' timestamp; no historical vintages from this API."
     series = (
         SeriesSpec(
-            series_id="eurostat_hicp_ro_yoy",
-            name="HICP Romania, annual rate of change",
-            frequency="M",
-            unit="%",
-            source_code="prc_hicp_minr/TOTAL/RCH_A",
-            verified=True,
+            "eurostat_hicp_ro_yoy",
+            "HICP Romania, annual rate of change",
+            "M",
+            "%",
+            "prc_hicp_minr/TOTAL/RCH_A",
+            True,
+        ),
+        SeriesSpec(
+            "eurostat_hicp_ro_food_yoy",
+            "HICP Romania food, annual rate of change",
+            "M",
+            "%",
+            "prc_hicp_minr/FOOD/RCH_A",
+            True,
+        ),
+        SeriesSpec(
+            "eurostat_hicp_ro_energy_yoy",
+            "HICP Romania energy, annual rate of change",
+            "M",
+            "%",
+            "prc_hicp_minr/NRG/RCH_A",
+            True,
+        ),
+        SeriesSpec(
+            "eurostat_hicp_ro_goods_yoy",
+            "HICP Romania non-energy industrial goods, annual rate of change",
+            "M",
+            "%",
+            "prc_hicp_minr/IGD_NNRG/RCH_A",
+            True,
+        ),
+        SeriesSpec(
+            "eurostat_hicp_ro_services_yoy",
+            "HICP Romania services, annual rate of change",
+            "M",
+            "%",
+            "prc_hicp_minr/SERV/RCH_A",
+            True,
+        ),
+        SeriesSpec(
+            "eurostat_gdp_ea_qoq_sa",
+            "Euro Area 20 GDP, q/q growth, SA",
+            "Q",
+            "%",
+            "namq_10_gdp/EA20/B1GQ/CLV_PCH_PRE",
+            True,
+        ),
+        SeriesSpec(
+            "eurostat_ip_ea_mom_sa",
+            "Euro Area 20 industrial production, m/m growth, SA",
+            "M",
+            "%",
+            "sts_inpr_m/EA20/B-D/PCH_PRE",
+            True,
         ),
     )
 
     def fetch(self, client: httpx.Client) -> pd.DataFrame:
-        frames = []
-        for series_id, (dataset, filters) in QUERIES.items():
-            resp = client.get(
-                f"{API_BASE}/{dataset}", params={**filters, "format": "JSON", "lang": "EN"}
-            )
-            resp.raise_for_status()
-            frames.append(parse_jsonstat(resp.json(), series_id))
-        return pd.concat(frames, ignore_index=True)
+        return fetch_jsonstat_queries(client, QUERIES)
+
+
+def fetch_jsonstat_queries(
+    client: httpx.Client, queries: dict[str, tuple[str, dict[str, str]]]
+) -> pd.DataFrame:
+    frames = []
+    for series_id, (dataset, filters) in queries.items():
+        resp = client.get(
+            f"{API_BASE}/{dataset}", params={**filters, "format": "JSON", "lang": "EN"}
+        )
+        resp.raise_for_status()
+        frames.append(parse_jsonstat(resp.json(), series_id))
+    return pd.concat(frames, ignore_index=True)
 
 
 def parse_jsonstat(payload: dict, series_id: str) -> pd.DataFrame:

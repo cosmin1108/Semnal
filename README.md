@@ -51,8 +51,9 @@ Baza DuckDB locală (`data/semnal.duckdb`) nu intră în git. Sursa comună e ex
 | INS – comunicate (IPC, PIB semnal & provizoriu) | `ins_press` | verificat pe `insse.ro` (IPC din 2015, PIB semnal & provizoriu cu vintage real) |
 | INS – TEMPO Online | `ins_tempo` | TODO: codurile matricelor |
 | BNR – curs de referință | `bnr` | verificat pe `curs.bnr.ro` (feed 10 zile + arhivă anuală din 2005) |
-| Eurostat – IAPC România | `eurostat` | verificat pe API JSON-stat (`prc_hicp_minr`, `TOTAL`, `RCH_A`) |
-| CE – ESI și încrederea consumatorilor | `ec_esi` | TODO: fișierul și coloanele pentru România |
+| Eurostat – IAPC, PIB & industrie UE | `eurostat` | verificat pe API JSON-stat (`prc_hicp_minr`, `namq_10_gdp`, `sts_inpr_m`) |
+| CE – ESI, încredere și așteptări prețuri | `ec_esi` | verificat pe API Eurostat DG ECFIN (`ei_bssi_m_r2`, `ei_bs*`) |
+| CE – Weekly Oil Bulletin (carburanți RO) | `ec_oil` | verificat pe `energy.ec.europa.eu` (prețuri săptămânale RON/L din 2007) |
 
 Regulă: nicio serie nu primește `verified=True` până nu e verificată de mână la sursă.
 Ingestorii neimplementați sunt săriți cu un avertisment, nu opresc rularea.

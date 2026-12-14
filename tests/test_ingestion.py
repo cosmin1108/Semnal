@@ -7,6 +7,8 @@ import pytest
 
 from semnal.ingestion import INGESTORS, get_ingestor
 from semnal.ingestion.bnr import BnrFxIngestor, parse_bnr_xml
+from semnal.ingestion.ec_esi import EcEsiIngestor
+from semnal.ingestion.ec_oil import EcOilIngestor, extract_oil_history_url, parse_oil_bulletin_excel
 from semnal.ingestion.eurostat import EurostatIngestor, parse_jsonstat
 from semnal.ingestion.ins_press import (
     InsPressReleaseIngestor,
@@ -16,7 +18,7 @@ from semnal.ingestion.ins_press import (
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
-VERIFIED_SOURCES = {"bnr", "eurostat", "ins_press"}
+VERIFIED_SOURCES = {"bnr", "eurostat", "ins_press", "ec_esi", "ec_oil"}
 
 
 def _xlsx_bytes(sheets: dict[str, list[list[object]]]) -> bytes:
@@ -170,6 +172,40 @@ def test_ins_gdp_parser_reads_tabel1_and_grafic1():
     assert lookup[("ins_gdp_qoq_sa", date(2010, 1, 1))] == pytest.approx(-5.42)
 
 
+def test_ec_oil_extract_url_and_parse_excel():
+    path = "/document/download/abc_en?filename=Weekly_Oil_Bulletin_Prices_History_maticni_4web.xlsx"
+    html = f'<a href="{path}">x</a>'
+    assert extract_oil_history_url(html) == f"https://energy.ec.europa.eu{path}"
+    content = _xlsx_bytes(
+        {
+            "Prices with taxes": [
+                [
+                    "Title",
+                    "RO_exchange_rate",
+                    "RO_price_with_tax_euro95",
+                    "RO_price_with_tax_diesel",
+                ],
+                ["Desc", None, "Euro-super 95", "Diesel"],
+                ["Date", None, "1000 l", "1000 l"],
+                [date(2026, 12, 7), 0.2, 1700.0, 1900.0],
+            ],
+            "Prices wo taxes": [
+                ["Title", "RO_exchange_rate", "RO_price_wo_tax_euro95", "RO_price_wo_tax_diesel"],
+                ["Desc", None, "Euro-super 95", "Diesel"],
+                ["Date", None, "1000 l", "1000 l"],
+                [date(2026, 12, 7), 0.2, 900.0, 1000.0],
+            ],
+        }
+    )
+    df = parse_oil_bulletin_excel(content)
+    vals = dict(zip(df["series_id"], df["value"], strict=True))
+    assert vals["ec_oil_ro_euro95_ron"] == pytest.approx(8.5)
+    assert vals["ec_oil_ro_diesel_ron"] == pytest.approx(9.5)
+    assert vals["ec_oil_ro_euro95_notax_ron"] == pytest.approx(4.5)
+    assert vals["ec_oil_ro_diesel_notax_ron"] == pytest.approx(5.0)
+    assert all(v == date(2026, 12, 10) for v in df["vintage_date"])
+
+
 def test_month_one_sources_are_registered():
     assert {"ins_press", "ins_tempo", "bnr", "eurostat", "ec_esi"} <= set(INGESTORS)
 
@@ -192,10 +228,23 @@ def test_live_verified_ingestors():
 
     eurostat_df = EurostatIngestor().run()
     assert not eurostat_df.empty
-    assert set(eurostat_df["series_id"]) == {"eurostat_hicp_ro_yoy"}
+    assert {
+        "eurostat_hicp_ro_yoy",
+        "eurostat_hicp_ro_energy_yoy",
+        "eurostat_gdp_ea_qoq_sa",
+        "eurostat_ip_ea_mom_sa",
+    } <= set(eurostat_df["series_id"])
 
     ins_df = InsPressReleaseIngestor().run()
     assert not ins_df.empty
     assert {"ins_cpi_yoy", "ins_cpi_mom", "ins_gdp_qoq_sa", "ins_gdp_yoy_sa"} <= set(
         ins_df["series_id"]
     )
+
+    esi_df = EcEsiIngestor().run()
+    assert not esi_df.empty
+    assert {"ec_esi_ro", "ec_consumer_confidence_ro", "ec_esi_ea"} <= set(esi_df["series_id"])
+
+    oil_df = EcOilIngestor().run()
+    assert not oil_df.empty
+    assert {"ec_oil_ro_euro95_ron", "ec_oil_ro_diesel_ron"} <= set(oil_df["series_id"])
