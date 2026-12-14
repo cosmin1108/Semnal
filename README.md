@@ -72,7 +72,7 @@ Ingestorii neimplementați sunt săriți cu un avertisment, nu opresc rularea.
 
 Detaliile complete despre poziționare, sursele extinse de date, arhitectura modelelor și planul de lansare publică sunt în [docs/strategy.md](docs/strategy.md).
 
-1. **Datele și calendarul fiscal** – ingestie automată pentru toate sursele verificate (INS, BNR, Eurostat, CE-ESI, carburanți, energie, piața auto) + `calendar/administrative_measures.csv` (`2010–prezent`). *Gata când:* o comandă aduce toate seriile la zi.
+1. **Datele și calendarul fiscal** *(Finalizat)* – ingestie automată pentru toate sursele verificate (INS, BNR, Eurostat, CE-ESI, carburanți, energie, FAO, materii prime FRED, piața auto) + `calendar/administrative_measures.csv` (`2010–2026`). *Gata când:* o comandă aduce toate seriile la zi.
 2. **Vintage-uri și benchmark-uri** – istoricul a ce se știa la fiecare dată, simulare *ragged edge* (`T-30`, `T-14`, `T-7`, `T-2`) și tabel de erori `2010–prezent` pe `first_release` și `latest`.
 3. **Modelul de inflație** – *bottom-up* pe componente, plus calendarul de măsuri administrative.
 4. **Modelul de PIB** – bridge, MIDAS, model cu factori (DFM/Kalman + *news decomposition*), ansamblu.
