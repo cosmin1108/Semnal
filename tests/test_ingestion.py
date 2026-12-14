@@ -1,40 +1,201 @@
+from datetime import date
+from io import BytesIO
 from pathlib import Path
 
+import openpyxl
 import pytest
 
 from semnal.ingestion import INGESTORS, get_ingestor
-from semnal.ingestion.bnr import parse_bnr_xml
-from semnal.ingestion.eurostat import parse_jsonstat
+from semnal.ingestion.bnr import BnrFxIngestor, parse_bnr_xml
+from semnal.ingestion.eurostat import EurostatIngestor, parse_jsonstat
+from semnal.ingestion.ins_press import (
+    InsPressReleaseIngestor,
+    parse_ins_cpi_excel,
+    parse_ins_gdp_excel,
+    parse_tag_page,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
+VERIFIED_SOURCES = {"bnr", "eurostat", "ins_press"}
 
 
-def test_bnr_parser_applies_multiplier_and_filters_currencies():
+def _xlsx_bytes(sheets: dict[str, list[list[object]]]) -> bytes:
+    wb = openpyxl.Workbook()
+    first = True
+    for name, rows in sheets.items():
+        ws = wb.active if first else wb.create_sheet(title=name)
+        ws.title = name
+        first = False
+        for row in rows:
+            ws.append(row)
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_bnr_parser_reads_multiple_cubes_and_filters_currencies():
     df = parse_bnr_xml((FIXTURES / "bnr_sample.xml").read_text())
     assert set(df["series_id"]) == {"bnr_eur_ron", "bnr_usd_ron"}
-    eur = df.loc[df["series_id"] == "bnr_eur_ron"].iloc[0]
-    assert eur["value"] == pytest.approx(5.09)
-    assert str(eur["vintage_date"]) == "2026-12-11"
+    assert len(df) == 4
+    eur = df.loc[df["series_id"] == "bnr_eur_ron"]
+    assert eur.iloc[0]["value"] == pytest.approx(5.3496)
+    assert str(eur.iloc[0]["vintage_date"]) == "2026-12-11"
+    assert eur.iloc[1]["value"] == pytest.approx(5.3487)
+    assert str(eur.iloc[1]["vintage_date"]) == "2026-12-14"
+
+
+def test_bnr_parser_applies_multiplier():
+    xml = """<?xml version="1.0" encoding="utf-8"?>
+    <DataSet xmlns="https://www.bnr.ro/xsd">
+      <Body><Cube date="2026-12-14"><Rate currency="EUR" multiplier="10">53.487</Rate></Cube></Body>
+    </DataSet>"""
+    df = parse_bnr_xml(xml)
+    assert df.iloc[0]["value"] == pytest.approx(5.3487)
 
 
 def test_jsonstat_parser_single_series():
     payload = {
-        "id": ["freq", "unit", "coicop", "geo", "time"],
+        "id": ["freq", "unit", "coicop18", "geo", "time"],
         "size": [1, 1, 1, 1, 3],
         "updated": "2026-12-01T11:00:00+0100",
-        "value": {"0": 8.1, "2": 7.5},
-        "dimension": {"time": {"category": {"index": {"2026-08": 0, "2026-09": 1, "2026-10": 2}}}},
+        "value": {"0": 6.5, "2": 7.0},
+        "dimension": {"time": {"category": {"index": {"2026-09": 0, "2026-10": 1, "2026-11": 2}}}},
     }
     df = parse_jsonstat(payload, "eurostat_hicp_ro_yoy")
-    assert len(df) == 2  # missing value for 2026-09 is skipped
+    assert len(df) == 2  # missing value for 2026-10 is skipped
     assert str(df["vintage_date"].iloc[0]) == "2026-12-01"
+    assert df["value"].tolist() == pytest.approx([6.5, 7.0])
+
+
+def test_ins_tag_parser_extracts_attachments_and_max_page():
+    html = """
+    <article>
+      <span property="dc:title" content="IPC septembrie 2026"></span>
+      <span property="dc:date dc:created" content="2026-10-13T09:00:00+03:00"></span>
+      <a href="/cms/sites/default/files/com_presa/anexa_date/ipc09r26.xls">ipc09r26.xls</a>
+    </article>
+    <article>
+      <span property="dc:title" content="Future release"></span>
+      <span property="dc:date dc:created" content="2026-12-15T09:00:00+02:00"></span>
+    </article>
+    <a href="?page=14">last</a>
+    """
+    items, max_page = parse_tag_page(html, kind="cpi")
+    assert max_page == 14
+    assert len(items) == 1
+    assert items[0].release_date == date(2026, 10, 13)
+    assert items[0].attachment_url == "https://insse.ro/cms/sites/default/files/com_presa/anexa_date/ipc09r26.xls"
+
+
+def test_ins_cpi_parser_handles_quarterly_tabel1_and_anexa():
+    # Quarter-end releases (Mar/Jun/Sep/Dec) add a spacer row and quarterly inflation column.
+    content = _xlsx_bytes(
+        {
+            "Tabelul 1": [
+                ["Indicele preţurilor de consum"],
+                [],
+                [],
+                [None, "2026-09-01", None, None, "Rata medie", None, "Rata trimestriala"],
+                [None, "faţă de:", None, None, "perioada", None, "Trim III 2026"],
+                [None, None, None, None, None, None, "faţă de"],
+                [None, "2026-08-01", "2025-12-01", "2025-09-01", "2026", "2025", "Trim III 2025"],
+                ["Mărfuri alimentare", 100.17, 101.87, 103.00, 0.2, 0.7, 3.5],
+                ["Mărfuri nealimentare", 101.19, 106.10, 107.06, 0.7, 1.0, 7.1],
+                ["Servicii", 100.71, 109.22, 111.12, 1.0, 1.0, 12.0],
+                ["TOTAL", 100.77, 105.41, 106.61, 0.6, 0.9, 7.0],
+            ],
+            "Anexa": [
+                ["INDICELE PREŢURILOR DE CONSUM ÎN LUNA SEPTEMBRIE 2026"],
+                [],
+                [],
+                ["Coeficient de ponderare", "Denumirea mărfurilor/serviciilor", "2026-09-01"],
+                [None, None, "fata de:"],
+                [None, None, "2026-08-01", "2025-12-01", "2025-09-01"],
+                [10000, "TOTAL", 100.77, 105.41, 106.61],
+                [3249, "TOTAL MĂRFURI ALIMENTARE", 100.17, 101.87, 103.00],
+                [4686, "TOTAL MĂRFURI NEALIMENTARE", 101.19, 106.10, 107.06],
+                [838, "Combustibili", 99.50, 110.00, 112.50],
+                [651, "Energie electrică, gaze şi încălzire centrală", 100.40, 104.00, 105.20],
+                [2065, "TOTAL SERVICII", 100.71, 109.22, 111.12],
+            ],
+        }
+    )
+    df = parse_ins_cpi_excel(content, vintage_date=date(2026, 10, 13))
+    vals = dict(zip(df["series_id"], df["value"], strict=True))
+    assert all(p == date(2026, 9, 1) for p in df["period"])
+    assert all(v == date(2026, 10, 13) for v in df["vintage_date"])
+    assert vals["ins_cpi_mom"] == pytest.approx(0.77)
+    assert vals["ins_cpi_yoy"] == pytest.approx(6.61)
+    assert vals["ins_cpi_food_weight"] == pytest.approx(32.49)
+    assert vals["ins_cpi_fuels_mom"] == pytest.approx(-0.50)
+    assert vals["ins_cpi_energy_yoy"] == pytest.approx(5.20)
+
+
+def test_ins_gdp_parser_reads_tabel1_and_grafic1():
+    content = _xlsx_bytes(
+        {
+            "Tabel 1": [
+                ["Tabel 1: Evoluţia PIB"],
+                [None, None, "Trim. I", "Trim. II", "Trim. III", "Trim. IV", "An"],
+                ["- în % faţă de perioada corespunzătoare din anul precedent -"],
+                ["Serie brută", 2026, 98.80, 99.82, 100.27, "-", "-"],
+                [
+                    "Serie brută prin metoda volumelor înlănțuite",
+                    2026,
+                    98.05,
+                    98.06,
+                    100.61,
+                    "-",
+                    "-",
+                ],
+                ["Serie ajustată sezonier", 2026, 98.60, 98.18, 100.45, "-", "-"],
+                ["- în % faţă de trimestrul precedent -"],
+                ["Serie ajustată sezonier", 2026, 99.81, 100.19, 102.03, "-", "-"],
+            ],
+            "Grafic 1": [
+                ["Grafic 1"],
+                ["Perioada", "PIB", None],
+                [None, "% faţă de trimestrul precedent", "% faţă de trimestrul corespunzător"],
+                ["2010T1", 94.58, 99.09],
+                ["2026T3", 102.03, 100.45],
+            ],
+        }
+    )
+    df = parse_ins_gdp_excel(content, vintage_date=date(2026, 12, 7))
+    lookup = {(r.series_id, r.period): r.value for r in df.itertuples()}
+    assert lookup[("ins_gdp_qoq_sa", date(2026, 7, 1))] == pytest.approx(2.03)
+    assert lookup[("ins_gdp_yoy_sa", date(2026, 7, 1))] == pytest.approx(0.45)
+    # Must take Serie bruta (100.27 -> 0.27), not chain-linked (100.61).
+    assert lookup[("ins_gdp_yoy", date(2026, 7, 1))] == pytest.approx(0.27)
+    assert lookup[("ins_gdp_qoq_sa", date(2010, 1, 1))] == pytest.approx(-5.42)
 
 
 def test_month_one_sources_are_registered():
     assert {"ins_press", "ins_tempo", "bnr", "eurostat", "ec_esi"} <= set(INGESTORS)
 
 
-def test_unverified_sources_are_flagged():
+def test_verification_flags_match_reviewed_sources():
     for source in INGESTORS:
         for spec in get_ingestor(source).series:
-            assert spec.verified is False, f"{spec.series_id} marked verified without review"
+            if source in VERIFIED_SOURCES:
+                assert spec.verified is True, f"{spec.series_id} should be verified"
+                assert spec.source_code, f"{spec.series_id} missing source_code"
+            else:
+                assert spec.verified is False, f"{spec.series_id} marked verified without review"
+
+
+@pytest.mark.network
+def test_live_verified_ingestors():
+    bnr_df = BnrFxIngestor().run()
+    assert not bnr_df.empty
+    assert set(bnr_df["series_id"]) == {"bnr_eur_ron", "bnr_usd_ron"}
+
+    eurostat_df = EurostatIngestor().run()
+    assert not eurostat_df.empty
+    assert set(eurostat_df["series_id"]) == {"eurostat_hicp_ro_yoy"}
+
+    ins_df = InsPressReleaseIngestor().run()
+    assert not ins_df.empty
+    assert {"ins_cpi_yoy", "ins_cpi_mom", "ins_gdp_qoq_sa", "ins_gdp_yoy_sa"} <= set(
+        ins_df["series_id"]
+    )

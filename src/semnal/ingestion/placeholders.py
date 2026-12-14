@@ -19,25 +19,6 @@ class _NotYetImplemented(Ingestor):
         raise NotImplementedError(f"{self.source}: {self.todo}")
 
 
-class InsPressReleaseIngestor(_NotYetImplemented):
-    """INS press releases: CPI (target) with component weights, GDP flash 'semnal' (target)."""
-
-    source = "ins_press"
-    vintage_note = "Vintage = press release date."
-    todo = (
-        "TODO: locate the XLS attached to the monthly CPI and quarterly GDP releases on "
-        "insse.ro, record their URL pattern and sheet layout, then parse."
-    )
-    series = (
-        SeriesSpec("ins_cpi_yoy", "CPI, annual rate (INS)", "M", "%"),
-        SeriesSpec("ins_cpi_mom", "CPI, monthly rate (INS)", "M", "%"),
-        SeriesSpec("ins_cpi_food_yoy", "CPI food, annual rate (INS)", "M", "%"),
-        SeriesSpec("ins_cpi_nonfood_yoy", "CPI non-food goods, annual rate (INS)", "M", "%"),
-        SeriesSpec("ins_cpi_services_yoy", "CPI services, annual rate (INS)", "M", "%"),
-        SeriesSpec("ins_gdp_qoq_sa", "GDP, q/q growth, seasonally adjusted (INS)", "Q", "%"),
-    )
-
-
 class InsTempoIngestor(_NotYetImplemented):
     """INS TEMPO Online: industrial production, retail trade, construction, wages."""
 

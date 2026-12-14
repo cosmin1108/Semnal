@@ -3,9 +3,9 @@ from __future__ import annotations
 from semnal.ingestion.base import Ingestor
 from semnal.ingestion.bnr import BnrFxIngestor
 from semnal.ingestion.eurostat import EurostatIngestor
+from semnal.ingestion.ins_press import InsPressReleaseIngestor
 from semnal.ingestion.placeholders import (
     EcEsiIngestor,
-    InsPressReleaseIngestor,
     InsTempoIngestor,
 )
 
