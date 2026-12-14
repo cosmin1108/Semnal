@@ -9,7 +9,10 @@ from semnal.ingestion import INGESTORS, get_ingestor
 from semnal.ingestion.bnr import BnrFxIngestor, parse_bnr_xml
 from semnal.ingestion.ec_esi import EcEsiIngestor
 from semnal.ingestion.ec_oil import EcOilIngestor, extract_oil_history_url, parse_oil_bulletin_excel
+from semnal.ingestion.energy_ro import EnergyRoIngestor, parse_energy_ro_csv
 from semnal.ingestion.eurostat import EurostatIngestor, parse_jsonstat
+from semnal.ingestion.fao import FaoFoodIngestor, extract_fao_csv_url, parse_fao_csv
+from semnal.ingestion.fred import FRED_SERIES, FredCommoditiesIngestor, parse_fred_csv
 from semnal.ingestion.ins_press import (
     InsPressReleaseIngestor,
     parse_ins_cpi_excel,
@@ -19,7 +22,17 @@ from semnal.ingestion.ins_press import (
 from semnal.ingestion.ins_tempo import InsTempoIngestor, parse_gov2_rows, parse_ins_wage_html
 
 FIXTURES = Path(__file__).parent / "fixtures"
-VERIFIED_SOURCES = {"bnr", "eurostat", "ins_press", "ins_tempo", "ec_esi", "ec_oil"}
+VERIFIED_SOURCES = {
+    "bnr",
+    "eurostat",
+    "ins_press",
+    "ins_tempo",
+    "ec_esi",
+    "ec_oil",
+    "fao",
+    "energy_ro",
+    "fred",
+}
 
 
 def _xlsx_bytes(sheets: dict[str, list[list[object]]]) -> bytes:
@@ -235,8 +248,90 @@ def test_ins_wage_html_and_gov2_parsers():
     assert gov2.iloc[0]["value"] == pytest.approx(5091.8)
 
 
+def test_fao_csv_and_url_parser():
+    html = '<a href="/fileadmin/user_upload/food_price_indices_data.csv?v=1">CSV</a>'
+    assert extract_fao_csv_url(html) == (
+        "https://www.fao.org/fileadmin/user_upload/food_price_indices_data.csv?v=1"
+    )
+    csv_text = "\n".join(
+        [
+            "FAO Food Price Index",
+            "Date,Food Price Index,Meat,Dairy,Cereals,Oils,Sugar,",
+            "2024-01,118.0,110.2,118.7,120.1,122.5,135.3,",
+            "2026-11,127.4,119.8,139.0,111.4,164.1,126.4,",
+        ]
+    )
+    df = parse_fao_csv(csv_text, last_modified=date(2026, 12, 4))
+    assert len(df) == 12
+    hist = df[(df["period"] == date(2024, 1, 1)) & (df["series_id"] == "fao_food_price_index")]
+    assert hist.iloc[0]["value"] == pytest.approx(118.0)
+    assert hist.iloc[0]["vintage_date"] == date(2024, 2, 7)
+    recent = df[(df["period"] == date(2026, 11, 1)) & (df["series_id"] == "fao_sugar_index")]
+    assert recent.iloc[0]["vintage_date"] == date(2026, 12, 4)
+
+
+def test_energy_ro_csv_parser():
+    csv_text = "\n".join(
+        [
+            "ts,consum,productie,sold",
+            "2026-12-10,7215.5,6810.0,405.5",
+            "2026-12-11,7100.0,7300.0,-200.0",
+        ]
+    )
+    df = parse_energy_ro_csv(csv_text)
+    assert len(df) == 6
+    assert set(df["series_id"]) == {
+        "ro_grid_consumption_mw",
+        "ro_grid_production_mw",
+        "ro_grid_net_import_mw",
+    }
+    row = df[(df["period"] == date(2026, 12, 11)) & (df["series_id"] == "ro_grid_net_import_mw")]
+    assert row.iloc[0]["value"] == pytest.approx(-200.0)
+    assert row.iloc[0]["vintage_date"] == date(2026, 12, 11)
+
+
+def test_fred_csv_parser():
+    brent_spec, ttf_spec = FRED_SERIES
+    brent_csv = "\n".join(
+        [
+            "observation_date,DCOILBRENTEU",
+            "2026-12-03,72.45",
+            "2026-12-04,.",
+            "2026-12-05,71.90",
+        ]
+    )
+    bdf = parse_fred_csv(brent_csv, brent_spec, cap_date=date(2026, 12, 8))
+    assert len(bdf) == 2
+    assert bdf.iloc[0]["series_id"] == "fred_brent_usd"
+    assert bdf.iloc[0]["period"] == date(2026, 12, 3)
+    assert bdf.iloc[0]["vintage_date"] == date(2026, 12, 7)
+    assert bdf.iloc[1]["vintage_date"] == date(2026, 12, 8)
+
+    ttf_csv = "\n".join(
+        [
+            "DATE,PNGASEUUSDM",
+            "2026-10-01,12.85",
+            "2026-11-01,.",
+        ]
+    )
+    tdf = parse_fred_csv(ttf_csv, ttf_spec, cap_date=date(2026, 12, 14))
+    assert len(tdf) == 1
+    assert tdf.iloc[0]["series_id"] == "fred_ttf_gas_usd"
+    assert tdf.iloc[0]["vintage_date"] == date(2026, 11, 8)
+
+
 def test_month_one_sources_are_registered():
-    assert {"ins_press", "ins_tempo", "bnr", "eurostat", "ec_esi"} <= set(INGESTORS)
+    assert {
+        "ins_press",
+        "ins_tempo",
+        "bnr",
+        "eurostat",
+        "ec_esi",
+        "ec_oil",
+        "fao",
+        "energy_ro",
+        "fred",
+    } <= set(INGESTORS)
 
 
 def test_verification_flags_match_reviewed_sources():
@@ -262,6 +357,11 @@ def test_live_verified_ingestors():
         "eurostat_hicp_ro_energy_yoy",
         "eurostat_gdp_ea_qoq_sa",
         "eurostat_ip_ea_mom_sa",
+        "ro_rate_3m",
+        "ro_rate_6m",
+        "ro_yield_10y",
+        "ro_electricity_aim_gwh",
+        "ro_motor_trade_sa",
     } <= set(eurostat_df["series_id"])
 
     ins_df = InsPressReleaseIngestor().run()
@@ -287,3 +387,21 @@ def test_live_verified_ingestors():
         "ins_net_wage",
         "ins_unemployment_rate",
     } <= set(tempo_df["series_id"])
+
+    fao_df = FaoFoodIngestor().run()
+    assert not fao_df.empty
+    assert {"fao_food_price_index", "fao_cereals_index", "fao_oils_index"} <= set(
+        fao_df["series_id"]
+    )
+
+    energy_df = EnergyRoIngestor().run()
+    assert not energy_df.empty
+    assert {
+        "ro_grid_consumption_mw",
+        "ro_grid_production_mw",
+        "ro_grid_net_import_mw",
+    } == set(energy_df["series_id"])
+
+    fred_df = FredCommoditiesIngestor().run()
+    assert not fred_df.empty
+    assert {"fred_brent_usd", "fred_ttf_gas_usd"} == set(fred_df["series_id"])
