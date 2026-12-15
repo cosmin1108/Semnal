@@ -5,6 +5,9 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from datetime import date
+
+import pandas as pd
 
 from semnal.backtest import (
     BENCHMARK_TARGETS,
@@ -15,6 +18,11 @@ from semnal.backtest import (
 )
 from semnal.config import DB_PATH, PARQUET_DIR
 from semnal.ingestion import INGESTORS, get_ingestor
+from semnal.models import (
+    explain_nowcast_move,
+    run_inflation_backtest,
+    summarize_inflation_vs_benchmarks,
+)
 from semnal.storage import VintageStore
 
 log = logging.getLogger("semnal")
@@ -129,6 +137,82 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_inflation(args: argparse.Namespace) -> int:
+    with VintageStore(args.db) as store:
+        preds = run_inflation_backtest(store)
+        bench_path = PARQUET_DIR / "benchmark_predictions.parquet"
+        if bench_path.exists():
+            bench = pd.read_parquet(bench_path)
+        else:
+            bench = run_benchmark_backtest(store, targets=("ins_cpi_mom", "ins_cpi_yoy"))
+        summary = summarize_inflation_vs_benchmarks(preds, bench)
+
+        display = summary.copy()
+        for col in (
+            "rmse",
+            "mae",
+            "rw_rmse",
+            "ar1_rmse",
+            "rel_rmse_vs_rw",
+            "rel_rmse_vs_ar1",
+            "dm_p_vs_rw",
+            "dm_p_vs_ar1",
+            "cov_80",
+            "cov_90",
+        ):
+            display[col] = display[col].map(lambda x: f"{x:.3f}" if x == x else "-")
+        print("=== Bottom-Up CPI Backtest vs Benchmarks (2016-2026) ===")
+        print(display.to_string(index=False))
+
+        as_of_dt = date.fromisoformat(args.as_of) if args.as_of else date.today()
+        curr, prev, comp_df, intervals = explain_nowcast_move(
+            store, as_of_date=as_of_dt, backtest_preds=preds
+        )
+        lo_y, hi_y = intervals["ins_cpi_yoy"]
+        lo_m, hi_m = intervals["ins_cpi_mom"]
+        print(
+            f"\n=== Live CPI Nowcast for {curr.period} (as of {curr.origin}, "
+            f"last INS release {curr.last_cpi_period}) ==="
+        )
+        print(
+            f"CPI YoY: {curr.cpi_yoy:.2f}% [80%: {lo_y:.2f}% .. {hi_y:.2f}%] "
+            f"(7d move: {curr.cpi_yoy - prev.cpi_yoy:+.2f} pp)"
+        )
+        print(
+            f"CPI MoM: {curr.cpi_mom:.2f}% [80%: {lo_m:.2f}% .. {hi_m:.2f}%] "
+            f"(7d move: {curr.cpi_mom - prev.cpi_mom:+.2f} pp)"
+        )
+        print("\n--- Component Breakdown ---")
+        print(comp_df.round(3).to_string(index=False))
+
+        if args.save:
+            PARQUET_DIR.mkdir(parents=True, exist_ok=True)
+            preds.to_parquet(PARQUET_DIR / "inflation_backtest.parquet", index=False)
+            summary.to_parquet(PARQUET_DIR / "inflation_summary.parquet", index=False)
+            if args.live:
+                store.save_nowcast(
+                    "cpi_yoy",
+                    curr.period,
+                    curr.origin,
+                    "bottom_up_ridge",
+                    curr.cpi_yoy,
+                    lo_y,
+                    hi_y,
+                )
+                store.save_nowcast(
+                    "cpi_mom",
+                    curr.period,
+                    curr.origin,
+                    "bottom_up_ridge",
+                    curr.cpi_mom,
+                    lo_m,
+                    hi_m,
+                )
+                store.export_parquet(PARQUET_DIR)
+            log.info("saved inflation outputs to %s", PARQUET_DIR)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     parser = argparse.ArgumentParser(prog="semnal")
@@ -162,6 +246,16 @@ def main(argv: list[str] | None = None) -> int:
         "--save", action="store_true", help="save predictions & summary to Parquet"
     )
     p_bench.set_defaults(func=cmd_benchmark)
+
+    p_inf = sub.add_parser(
+        "inflation", help="run bottom-up CPI backtest and live nowcast with components"
+    )
+    p_inf.add_argument("--as-of", help="override information-set date YYYY-MM-DD")
+    p_inf.add_argument("--live", action="store_true", help="record live nowcast in DuckDB/Parquet")
+    p_inf.add_argument(
+        "--save", action="store_true", help="save backtest & summary Parquet outputs"
+    )
+    p_inf.set_defaults(func=cmd_inflation)
 
     args = parser.parse_args(argv)
     return args.func(args)
