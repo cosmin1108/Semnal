@@ -6,6 +6,7 @@ import argparse
 import logging
 import sys
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 
@@ -26,6 +27,7 @@ from semnal.models import (
     summarize_gdp_vs_benchmarks,
     summarize_inflation_vs_benchmarks,
 )
+from semnal.site import build_site
 from semnal.storage import VintageStore
 
 log = logging.getLogger("semnal")
@@ -296,6 +298,18 @@ def cmd_gdp(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_build_site(args: argparse.Namespace) -> int:
+    as_of_dt = date.fromisoformat(args.as_of) if args.as_of else None
+    out_path = build_site(
+        db_path=Path(args.db),
+        parquet_dir=PARQUET_DIR,
+        out_dir=Path(args.out),
+        as_of_date=as_of_dt,
+    )
+    log.info("built static site at %s", out_path)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     parser = argparse.ArgumentParser(prog="semnal")
@@ -349,6 +363,11 @@ def main(argv: list[str] | None = None) -> int:
         "--save", action="store_true", help="save backtest & summary Parquet outputs"
     )
     p_gdp.set_defaults(func=cmd_gdp)
+
+    p_site = sub.add_parser("build-site", help="generate static public site, charts, and CSVs")
+    p_site.add_argument("--out", default="site", help="output directory (default: site)")
+    p_site.add_argument("--as-of", help="override information-set date YYYY-MM-DD")
+    p_site.set_defaults(func=cmd_build_site)
 
     args = parser.parse_args(argv)
     return args.func(args)

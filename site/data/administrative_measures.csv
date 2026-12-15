@@ -1,0 +1,39 @@
+effective_date,measure,component,description,source_url,verified
+2010-07-01,vat_standard_19_to_24,food,OUG 58/2010: standard VAT rate raised from 19% to 24% across all goods including food.,https://www.senat.ro/Legis/Lista.aspx?cod=15310,true
+2010-07-01,vat_standard_19_to_24,nonfood,OUG 58/2010: standard VAT rate raised from 19% to 24%.,https://www.senat.ro/Legis/Lista.aspx?cod=15310,true
+2010-07-01,vat_standard_19_to_24,services,OUG 58/2010: standard VAT rate raised from 19% to 24%.,https://www.senat.ro/Legis/Lista.aspx?cod=15310,true
+2010-07-01,vat_standard_19_to_24,energy,OUG 58/2010: standard VAT rate raised from 19% to 24% on electricity and natural gas.,https://www.senat.ro/Legis/Lista.aspx?cod=15310,true
+2010-07-01,vat_standard_19_to_24,fuel,OUG 58/2010: standard VAT rate raised from 19% to 24% on motor fuels.,https://www.senat.ro/Legis/Lista.aspx?cod=15310,true
+2013-09-01,vat_bread_24_to_9,food,OG 16/2013 (Law 371/2013): reduced VAT rate of 9% introduced for bread bakery products and wheat/rye flour.,https://www.senat.ro/Legis/Lista.aspx?cod=17508&pos=0&NR=L312&AN=2013,true
+2014-04-01,fuel_excise_plus_7c,fuel,OUG 102/2013 and OUG 111/2013: additional fuel excise of 7 eurocents/L on petrol diesel and kerosene.,https://www.senat.ro/legis/PDF/2014/14L231EM.pdf?nocache=true,true
+2015-06-01,vat_food_24_to_9,food,OUG 6/2015: VAT reduced from 24% to 9% for all food products and non-alcoholic beverages.,https://www.senat.ro/legis/lista.aspx?nr_cls=L140&an_cls=2015,true
+2015-06-01,vat_horeca_24_to_9,services,OUG 6/2015: VAT reduced from 24% to 9% for restaurant and catering services excluding alcohol.,https://www.senat.ro/legis/lista.aspx?nr_cls=L140&an_cls=2015,true
+2016-01-01,vat_standard_24_to_20,nonfood,Law 227/2015 (Fiscal Code): standard VAT rate reduced from 24% to 20%.,https://www.senat.ro/legis/lista.aspx?nr_cls=L127&an_cls=2015,true
+2016-01-01,vat_standard_24_to_20,services,Law 227/2015 (Fiscal Code): standard VAT rate reduced from 24% to 20%.,https://www.senat.ro/legis/lista.aspx?nr_cls=L127&an_cls=2015,true
+2016-01-01,vat_standard_24_to_20,energy,Law 227/2015 (Fiscal Code): standard VAT rate reduced from 24% to 20% on electricity and natural gas.,https://www.senat.ro/legis/lista.aspx?nr_cls=L127&an_cls=2015,true
+2016-01-01,vat_standard_24_to_20,fuel,Law 227/2015 (Fiscal Code): standard VAT rate reduced from 24% to 20% on motor fuels.,https://www.senat.ro/legis/lista.aspx?nr_cls=L127&an_cls=2015,true
+2017-01-01,vat_standard_20_to_19,nonfood,Law 227/2015 (Fiscal Code): standard VAT rate reduced from 20% to 19%.,https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2023.htm,true
+2017-01-01,vat_standard_20_to_19,services,Law 227/2015 (Fiscal Code): standard VAT rate reduced from 20% to 19%.,https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2023.htm,true
+2017-01-01,vat_standard_20_to_19,energy,Law 227/2015 (Fiscal Code): standard VAT rate reduced from 20% to 19% on electricity and natural gas.,https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2023.htm,true
+2017-01-01,vat_19_and_fuel_surtax_repeal,fuel,Law 227/2015 (Fiscal Code): standard VAT reduced from 20% to 19% and 7 eurocents/L fuel surtax repealed.,https://static.anaf.ro/static/10/Anaf/legislatie/Cod_fiscal_norme_2023.htm,true
+2017-09-15,fuel_excise_step1,fuel,OG 25/2017: first step (+0.16 RON/L) of fuel excise increase on petrol and diesel.,https://www.senat.ro/Legis/PDF/2017/17L243FS.pdf,true
+2017-10-01,fuel_excise_step2,fuel,OG 25/2017: second step (+0.16 RON/L) of fuel excise increase on petrol and diesel.,https://www.senat.ro/Legis/PDF/2017/17L243FS.pdf,true
+2021-01-01,electricity_household_liberalization,energy,End of regulated household electricity tariffs and transition to competitive market / universal service offers.,https://www.bnr.ro/12051-rapoarte-asupra-inflatiei,true
+2021-11-01,energy_cap_compensation_start,energy,OUG 118/2021 (Law 259/2021): household electricity and natural gas price cap and bill compensation scheme for 2021-2022 winter.,https://www.senat.ro/LegiProiectAdmin.aspx?Cod=23975,true
+2022-04-01,energy_tiered_price_cap,energy,OUG 27/2022: tiered end-user electricity and natural gas price cap scheme replacing OUG 118/2021.,https://www.senat.ro/legis/PDF/2022/22L151CR.PDF,true
+2022-07-01,fuel_compensation_start,fuel,OUG 106/2022: temporary 0.50 RON/L retail pump discount on petrol and diesel.,https://www.senat.ro/Legis/Lista.aspx?cod=24649&pos=0&NR=L446&AN=2022,true
+2023-01-01,fuel_compensation_end,fuel,OUG 106/2022: expiration of temporary 0.50 RON/L retail pump discount on petrol and diesel.,https://www.senat.ro/Legis/Lista.aspx?cod=24649&pos=0&NR=L446&AN=2022,true
+2023-08-01,basic_food_markup_cap_start,food,OUG 67/2023: temporary cap on commercial markup (max 20% retail / 5% distribution) for basic food items.,https://static.anaf.ro/static/3/Anaf/20231005092502_com%20857.pdf,true
+2024-01-01,vat_sugar_foods_9_to_19_and_excise,food,Law 296/2023: VAT raised from 9% to 19% for foods with >=10g/100g added sugar and alcohol-free beer plus sugar-sweetened beverage excises.,https://static.anaf.ro/static/10/Anaf/legislatie/L_296_2023.pdf,true
+2024-01-01,fuel_excise_2024_step1,fuel,OUG 115/2023: first 50% tranche of 2024 fuel excise inflation indexation.,https://static.anaf.ro/static/10/Anaf/legislatie/OUG_115_2023.pdf,true
+2024-07-01,fuel_excise_2024_step2,fuel,OUG 115/2023: second 50% tranche of 2024 fuel excise inflation indexation.,https://static.anaf.ro/static/10/Anaf/legislatie/OUG_115_2023.pdf,true
+2025-07-01,electricity_price_cap_expiry,energy,OUG 6/2025: household electricity price cap expires after 30 June 2025 returning end-users to market tariffs (gas cap kept until 31 March 2026).,https://www.senat.ro/Legis/Lista.aspx?cod=26694,true
+2025-08-01,vat_standard_19_to_21,nonfood,Law 141/2025: standard VAT raised from 19% to 21%; excises raised +10% on alcohol and +3% on tobacco.,https://static.anaf.ro/static/10/Brasov/Brasov/tva_2025.pdf,true
+2025-08-01,vat_standard_19_to_21,services,Law 141/2025: standard VAT raised from 19% to 21%; reduced 5%/9% HORECA and cultural VAT rates unified at 11%.,https://static.anaf.ro/static/10/Brasov/Brasov/tva_2025.pdf,true
+2025-08-01,vat_standard_19_to_21,energy,Law 141/2025: standard VAT raised from 19% to 21% on electricity and natural gas (district heating aligned to 11%).,https://static.anaf.ro/static/10/Brasov/Brasov/tva_2025.pdf,true
+2025-08-01,vat_reduced_to_11_and_excises,food,Law 141/2025: reduced food VAT unified from 9% to 11% (high-sugar items moved to 21%) and sugary beverage excises raised.,https://static.anaf.ro/static/10/Brasov/Brasov/tva_2025.pdf,true
+2025-08-01,vat_21_and_fuel_excise_plus_10pct,fuel,Law 141/2025: standard VAT raised from 19% to 21% and fuel excises raised by +10%.,https://www.senat.ro/legis/lista.aspx?nr_cls=L200&an_cls=2025,true
+2026-01-01,fuel_excise_2026_indexation,fuel,Law 141/2025: annual statutory fuel excise adjustment effective 1 January 2026.,https://www.senat.ro/legis/lista.aspx?nr_cls=L200&an_cls=2025,true
+2026-04-01,gas_regulated_formula_transition,energy,OUG 12/2026: replaces OUG 6/2025 fixed gas cap with min(contract and regulated formula) ceiling for households through 31 March 2027.,https://www.senat.ro/legis/PDF/2026/26L195OG.PDF?nocache=true,true
+2026-08-07,diesel_crisis_excise_cut,fuel,Law 162/2026: temporary crisis-mechanism reduction (20%-25%) of standard diesel excise duty.,https://www.senat.ro/Legis/Lista.aspx?cod=27879,true
+2026-11-26,basic_food_markup_cap_extension,food,OUG 46/2026: extends OUG 67/2023 basic food commercial markup cap by 6 months through 30 June 2027.,https://www.senat.ro/Legis/Lista.aspx?cod=28110,true
