@@ -4,117 +4,231 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Semnal — Nowcasting macroeconomic pentru România (IPC &amp; PIB)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap"
+    rel="stylesheet"/>
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&amp;display=swap"
+    rel="stylesheet"/>
   <style>
     :root {
-      --bg: #f6f4ef;
+      --bg: #f4f1ea;
       --surface: #ffffff;
-      --surface-alt: #faf9f6;
-      --navy: #0b192c;
-      --navy-soft: #142847;
-      --ink: #111827;
-      --muted: #4b5563;
-      --subtle: #6b7280;
-      --border: #e5e1d8;
+      --surface-alt: #f9f7f2;
+      --navy: #071324;
+      --navy-soft: #102544;
+      --ink: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --border: #e3ded4;
       --teal: #0f766e;
       --teal-soft: #e6f6f4;
-      --coral: #b91c1c;
-      --coral-soft: #fef2f2;
+      --amber: #d97706;
       --amber-soft: #fef3c7;
+      --cobalt: #2563eb;
+      --cobalt-soft: #eff6ff;
+      --coral: #e11d48;
+      --coral-soft: #fff1f2;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
-      background: var(--bg);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background:
+        radial-gradient(900px 420px at 10% 0%, rgba(217, 119, 6, 0.045), transparent 60%),
+        radial-gradient(900px 420px at 90% 8%, rgba(37, 99, 235, 0.055), transparent 60%),
+        var(--bg);
       color: var(--ink);
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      70% { transform: scale(1.6); opacity: 0; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .live-halo {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
     }
     .wrap { max-width: 1200px; margin: 0 auto; padding: 0 22px; }
     .topbar {
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(11, 25, 44, 0.96);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid #1e355b;
+      background: rgba(7, 19, 36, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
     }
     .topbar-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      min-height: 54px;
+      min-height: 56px;
     }
     .brand {
       color: #ffffff;
       font-weight: 800;
-      font-size: 16px;
-      letter-spacing: -0.01em;
+      font-size: 16.5px;
+      letter-spacing: -0.02em;
       text-decoration: none;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
     .brand-dot {
-      width: 9px;
-      height: 9px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
       background: #2dd4bf;
-      box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.25);
+      position: relative;
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.75);
+    }
+    .brand-dot::after {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      border: 2px solid #2dd4bf;
+      animation: pulseRing 2.2s ease-out infinite;
     }
     .nav-links {
       display: flex;
       flex-wrap: wrap;
-      gap: 18px;
+      gap: 6px;
     }
     .nav-links a {
       color: #cbd5e1;
       text-decoration: none;
       font-size: 13.5px;
-      font-weight: 500;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      transition: background 0.18s ease, color 0.18s ease;
     }
-    .nav-links a:hover { color: #ffffff; }
+    .nav-links a:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.09);
+    }
     header.hero {
-      background: var(--navy);
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(620px 320px at 86% 20%, rgba(37, 99, 235, 0.25), transparent 70%),
+        radial-gradient(520px 260px at 14% 85%, rgba(217, 119, 6, 0.16), transparent 70%),
+        linear-gradient(135deg, #06101f 0%, #0d213f 56%, #122d4e 100%);
       color: #f8fafc;
-      padding: 34px 0 36px;
+      padding: 40px 0 42px;
       border-bottom: 1px solid #1e355b;
     }
+    header.hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+      pointer-events: none;
+    }
+    header.hero .wrap { position: relative; z-index: 1; }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #5eead4;
+      margin-bottom: 10px;
+    }
     header.hero h1 {
-      margin: 0 0 8px;
-      font-size: clamp(24px, 3vw, 34px);
+      margin: 0 0 10px;
+      font-size: clamp(26px, 3.2vw, 38px);
       font-weight: 800;
-      letter-spacing: -0.025em;
-      line-height: 1.18;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
     }
     header.hero p {
       margin: 0;
       color: #cbd5e1;
-      max-width: 780px;
-      font-size: 15.5px;
+      max-width: 760px;
+      font-size: 16px;
     }
     .meta-bar {
-      margin-top: 18px;
+      margin-top: 20px;
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
       font-size: 13px;
-      color: #cbd5e1;
+      color: #e2e8f0;
       align-items: center;
     }
     .meta-chip {
-      background: var(--navy-soft);
-      border: 1px solid #243b61;
-      padding: 5px 12px;
+      background: rgba(16, 37, 68, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      padding: 6px 13px;
       border-radius: 999px;
+      backdrop-filter: blur(6px);
     }
     .meta-chip.live {
-      background: rgba(45, 212, 191, 0.14);
-      border-color: rgba(45, 212, 191, 0.4);
+      background: rgba(45, 212, 191, 0.16);
+      border-color: rgba(45, 212, 191, 0.45);
       color: #5eead4;
-      font-weight: 600;
+      font-weight: 700;
+    }
+    .brief-strip {
+      margin: -16px auto 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--teal);
+      border-radius: 14px;
+      padding: 16px 20px;
+      box-shadow: 0 10px 26px rgba(7, 19, 36, 0.06);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 5;
+      animation: riseIn 0.45s ease both;
+    }
+    .brief-title {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--teal);
+      margin-bottom: 3px;
+    }
+    .brief-text {
+      margin: 0;
+      font-size: 15px;
+      color: var(--ink);
+      font-weight: 500;
+    }
+    .hl-amber {
+      background: var(--amber-soft);
+      color: #92400e;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+    .hl-cobalt {
+      background: var(--cobalt-soft);
+      color: #1e40af;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 700;
     }
     main { padding: 28px 0 64px; }
     section { margin-bottom: 44px; }
@@ -150,14 +264,33 @@
       gap: 18px;
     }
     .card {
+      position: relative;
+      overflow: hidden;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 24px;
-      box-shadow: 0 2px 6px rgba(17, 24, 39, 0.035);
+      box-shadow: 0 3px 12px rgba(7, 19, 36, 0.04);
       display: flex;
       flex-direction: column;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+      animation: riseIn 0.55s ease both;
     }
+    .card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 30px rgba(7, 19, 36, 0.08);
+      border-color: #d2ccc0;
+    }
+    .card-ipc::before, .card-gdp::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+    }
+    .card-ipc::before { background: linear-gradient(90deg, #d97706, #e11d48); }
+    .card-gdp::before { background: linear-gradient(90deg, #2563eb, #0d9488); }
     .card-top {
       display: flex;
       justify-content: space-between;
@@ -167,11 +300,16 @@
     }
     .kicker {
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.07em;
       color: var(--teal);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
+    .card-ipc .kicker { color: var(--amber); }
+    .card-gdp .kicker { color: var(--cobalt); }
     .model-tag {
       font-size: 12px;
       font-weight: 600;
@@ -307,22 +445,27 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 7px 13px;
+      padding: 8px 14px;
       font-size: 13px;
       font-weight: 600;
-      border-radius: 8px;
+      border-radius: 9px;
       border: 1px solid var(--border);
       color: var(--ink);
       text-decoration: none;
       background: var(--surface-alt);
+      transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
     }
-    .btn:hover { background: #eeeae1; }
+    .btn:hover { background: #eeeae1; transform: translateY(-1px); }
     .btn-primary {
       background: var(--navy);
       color: #ffffff;
       border-color: var(--navy);
+      box-shadow: 0 3px 10px rgba(7, 19, 36, 0.15);
     }
-    .btn-primary:hover { background: var(--navy-soft); }
+    .btn-primary:hover {
+      background: var(--navy-soft);
+      box-shadow: 0 6px 14px rgba(7, 19, 36, 0.22);
+    }
     .card-title {
       margin: 0 0 4px;
       font-size: 16.5px;
@@ -352,7 +495,7 @@
       color: var(--subtle);
     }
     .div-val {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 13px;
       font-weight: 700;
       white-space: nowrap;
@@ -364,8 +507,8 @@
     .div-track {
       display: flex;
       align-items: center;
-      height: 10px;
-      background: #f1eee7;
+      height: 11px;
+      background: #efece4;
       border-radius: 999px;
       overflow: hidden;
     }
@@ -377,10 +520,51 @@
     }
     .div-half.left { justify-content: flex-end; }
     .div-half.right { justify-content: flex-start; }
-    .div-zero { width: 2px; height: 100%; background: #9ca3af; flex-shrink: 0; }
-    .div-fill { height: 100%; border-radius: 999px; }
-    .div-fill.pos { background: var(--coral); opacity: 0.86; }
-    .div-fill.neg { background: var(--teal); opacity: 0.88; }
+    .div-zero { width: 2px; height: 100%; background: #94a3b8; flex-shrink: 0; }
+    .div-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .div-fill.pos { background: linear-gradient(90deg, #f43f5e, #be123c); }
+    .div-fill.neg { background: linear-gradient(90deg, #0d9488, #14b8a6); }
+    .ind-tag {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .tag-cpi { background: var(--amber-soft); color: #92400e; }
+    .tag-gdp { background: var(--cobalt-soft); color: #1e40af; }
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 26px 0 10px;
+    }
+    .filter-row .subhead { margin: 0; }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .pill-btn:hover { background: var(--surface-alt); color: var(--ink); }
+    .pill-btn.active {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
     .card-foot-note {
       margin-top: auto;
       padding-top: 14px;
@@ -497,11 +681,12 @@
 
   <header class="hero" id="top">
     <div class="wrap">
+      <div class="hero-eyebrow">Inteligență macroeconomică deschisă · România</div>
       <h1>Semnal — Nowcasting macroeconomic pentru România</h1>
       <p>Estimări în timp real pentru inflație (IPC) și creșterea economiei (PIB) înainte de
       comunicatele oficiale INS, construite cu date point-in-time fără bias retroactiv.</p>
       <div class="meta-bar">
-        <span class="meta-chip live">Actualizat la 15 dec 2026</span>
+        <span class="meta-chip live">LIVE · Actualizat la 15 dec 2026</span>
         <span class="meta-chip">73 serii verificate · 49,418 observații</span>
         <span class="meta-chip">Ultimul IPC INS (nov '26): 6.74% an/an</span>
         <span class="meta-chip">Ultimul PIB INS (T3 2026): +2.03% t/t</span>
@@ -510,13 +695,27 @@
   </header>
 
   <main class="wrap">
+    <div class="brief-strip">
+      <div>
+        <div class="brief-title">Pe scurt azi (15 dec 2026)</div>
+        <p class="brief-text">
+          Pentru <strong>decembrie 2026</strong>, Semnal indică o inflație de
+          <span class="hl-amber">6.94% an/an</span>
+          (+0.20 pp vs. INS nov '26), iar pentru
+          <strong>T4 2026</strong> o creștere PIB de
+          <span class="hl-cobalt">+0.39% t/t</span>
+          (+2.43% an/an).
+        </p>
+      </div>
+    </div>
+
     <section id="live">
       <div class="section-head">
         <h2>Estimări live înaintea comunicatelor INS</h2>
         <p class="section-sub">Fiecare estimare include banda de incertitudine empirică 80%.</p>
       </div>
       <div class="grid-2">
-        <article class="card">
+        <article class="card card-ipc">
           <div class="card-top">
             <span class="kicker">Inflație IPC · decembrie 2026</span>
             <span class="model-tag">Ridge 5 componente</span>
@@ -546,11 +745,15 @@
             </div>
           </div>
           <div class="chart-legend">
-            <span class="leg-item"><span class="sw-line"></span>Estimare Semnal (T-7)</span>
+            <span class="leg-item">
+              <span class="sw-line" style="background:#d97706;"></span>Estimare Semnal (T-7)
+            </span>
             <span class="leg-item"><span class="sw-dash"></span>Realizat INS</span>
-            <span class="leg-item"><span class="sw-band"></span>Interval 80%</span>
+            <span class="leg-item">
+              <span class="sw-band" style="background:rgba(217,119,6,0.2);"></span>Interval 80%
+            </span>
           </div>
-          <div class="chart-wrap" data-chart-wrap="cpi"><svg viewBox="0 0 640 250" class="chart-svg" role="img"><line x1="50" y1="216.0" x2="622" y2="216.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="220.0" text-anchor="end" font-size="11" fill="#6b7280">3.4%</text><line x1="50" y1="166.5" x2="622" y2="166.5" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="170.5" text-anchor="end" font-size="11" fill="#6b7280">5.7%</text><line x1="50" y1="117.0" x2="622" y2="117.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="121.0" text-anchor="end" font-size="11" fill="#6b7280">8.0%</text><line x1="50" y1="67.5" x2="622" y2="67.5" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="71.5" text-anchor="end" font-size="11" fill="#6b7280">10.3%</text><line x1="50" y1="18.0" x2="622" y2="18.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="22.0" text-anchor="end" font-size="11" fill="#6b7280">12.6%</text><polygon points="50.0,165.0 73.8,174.2 97.7,174.9 121.5,170.1 145.3,167.1 169.2,157.4 193.0,159.1 216.8,156.9 240.7,64.7 264.5,59.7 288.3,70.5 312.2,62.2 336.0,66.5 359.8,75.5 383.7,73.1 407.5,57.3 431.3,54.1 455.2,39.7 479.0,52.3 502.8,110.7 526.7,134.6 550.5,145.4 574.3,134.3 598.2,132.9 622.0,129.1 622.0,151.4 598.2,151.8 574.3,153.2 550.5,164.4 526.7,153.3 502.8,129.5 479.0,71.2 455.2,58.6 431.3,73.1 407.5,76.0 383.7,91.8 359.8,94.4 336.0,85.4 312.2,81.2 288.3,89.6 264.5,78.8 240.7,84.0 216.8,175.8 193.0,178.1 169.2,176.4 145.3,186.3 121.5,189.4 97.7,194.3 73.8,193.7 50.0,184.6" fill="#0f766e" fill-opacity="0.14"/><polyline fill="none" stroke="#0f766e" stroke-width="2.4" points="50.0,174.8 73.8,184.0 97.7,184.6 121.5,179.8 145.3,176.7 169.2,166.9 193.0,168.6 216.8,166.3 240.7,74.3 264.5,69.3 288.3,80.0 312.2,71.7 336.0,76.0 359.8,84.9 383.7,82.4 407.5,66.7 431.3,63.6 455.2,49.1 479.0,61.8 502.8,120.1 526.7,143.9 550.5,154.9 574.3,143.8 598.2,142.4 622.0,140.2"/><polyline fill="none" stroke="#0b192c" stroke-width="2" stroke-dasharray="4,3" points="50.0,179.2 73.8,183.3 97.7,181.8 121.5,185.3 145.3,185.5 169.2,172.5 193.0,168.0 216.8,120.9 240.7,77.4 264.5,76.8 288.3,79.4 312.2,79.4 336.0,80.9 359.8,82.4 383.7,89.1 407.5,77.0 431.3,58.9 455.2,55.8 479.0,65.1 502.8,114.0 526.7,157.0 550.5,147.5 574.3,140.3 598.2,144.7"/><circle cx="50.0" cy="179.2" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="73.8" cy="183.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="97.7" cy="181.8" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="121.5" cy="185.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="145.3" cy="185.5" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="169.2" cy="172.5" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="193.0" cy="168.0" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="216.8" cy="120.9" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="240.7" cy="77.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="264.5" cy="76.8" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="288.3" cy="79.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="312.2" cy="79.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="336.0" cy="80.9" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="359.8" cy="82.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="383.7" cy="89.1" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="407.5" cy="77.0" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="431.3" cy="58.9" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="455.2" cy="55.8" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="479.0" cy="65.1" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="502.8" cy="114.0" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="526.7" cy="157.0" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="550.5" cy="147.5" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="574.3" cy="140.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="598.2" cy="144.7" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="622.0" cy="140.2" r="5.2" fill="#0f766e" stroke="#ffffff" stroke-width="2"/><line class="hover-line" x1="0" y1="18" x2="0" y2="216" stroke="#0f766e" stroke-width="1" stroke-dasharray="3,2" visibility="hidden"/><circle class="hover-dot" cx="0" cy="0" r="5" fill="#0f766e" stroke="#ffffff" stroke-width="2" visibility="hidden"/><text x="50.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">dec &#x27;24</text><text x="193.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">iun &#x27;25</text><text x="336.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">dec &#x27;25</text><text x="479.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">iun &#x27;26</text><text x="622.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">dec &#x27;26</text><rect class="pt-hit" data-chart="cpi" data-idx="0" x="50.0" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="1" x="61.9" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="2" x="85.7" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="3" x="109.6" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="4" x="133.4" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="5" x="157.3" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="6" x="181.1" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="7" x="204.9" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="8" x="228.8" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="9" x="252.6" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="10" x="276.4" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="11" x="300.2" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="12" x="324.1" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="13" x="347.9" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="14" x="371.8" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="15" x="395.6" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="16" x="419.4" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="17" x="443.2" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="18" x="467.1" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="19" x="490.9" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="20" x="514.8" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="21" x="538.6" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="22" x="562.4" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="23" x="586.3" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="24" x="610.1" y="18" width="23.8" height="198" fill="transparent"/></svg><div class="chart-tooltip" id="tip-cpi"></div><script type="application/json" id="data-cpi">[{"label": "Decembrie 2024", "fcst": 5.34, "act": 5.14, "lo": 4.89, "hi": 5.8, "x": 50.0, "y": 174.8, "isLive": false}, {"label": "Ianuarie 2025", "fcst": 4.92, "act": 4.95, "lo": 4.47, "hi": 5.37, "x": 73.8, "y": 184.0, "isLive": false}, {"label": "Februarie 2025", "fcst": 4.89, "act": 5.02, "lo": 4.44, "hi": 5.34, "x": 97.7, "y": 184.6, "isLive": false}, {"label": "Martie 2025", "fcst": 5.11, "act": 4.86, "lo": 4.67, "hi": 5.56, "x": 121.5, "y": 179.8, "isLive": false}, {"label": "Aprilie 2025", "fcst": 5.26, "act": 4.85, "lo": 4.81, "hi": 5.7, "x": 145.3, "y": 176.7, "isLive": false}, {"label": "Mai 2025", "fcst": 5.71, "act": 5.45, "lo": 5.27, "hi": 6.15, "x": 169.2, "y": 166.9, "isLive": false}, {"label": "Iunie 2025", "fcst": 5.63, "act": 5.66, "lo": 5.19, "hi": 6.07, "x": 193.0, "y": 168.6, "isLive": false}, {"label": "Iulie 2025", "fcst": 5.74, "act": 7.84, "lo": 5.3, "hi": 6.17, "x": 216.8, "y": 166.3, "isLive": false}, {"label": "August 2025", "fcst": 10.0, "act": 9.85, "lo": 9.55, "hi": 10.44, "x": 240.7, "y": 74.3, "isLive": false}, {"label": "Septembrie 2025", "fcst": 10.23, "act": 9.88, "lo": 9.79, "hi": 10.67, "x": 264.5, "y": 69.3, "isLive": false}, {"label": "Octombrie 2025", "fcst": 9.73, "act": 9.76, "lo": 9.29, "hi": 10.17, "x": 288.3, "y": 80.0, "isLive": false}, {"label": "Noiembrie 2025", "fcst": 10.12, "act": 9.76, "lo": 9.68, "hi": 10.56, "x": 312.2, "y": 71.7, "isLive": false}, {"label": "Decembrie 2025", "fcst": 9.92, "act": 9.69, "lo": 9.48, "hi": 10.36, "x": 336.0, "y": 76.0, "isLive": false}, {"label": "Ianuarie 2026", "fcst": 9.5, "act": 9.62, "lo": 9.07, "hi": 9.94, "x": 359.8, "y": 84.9, "isLive": false}, {"label": "Februarie 2026", "fcst": 9.62, "act": 9.31, "lo": 9.18, "hi": 10.05, "x": 383.7, "y": 82.4, "isLive": false}, {"label": "Martie 2026", "fcst": 10.35, "act": 9.87, "lo": 9.92, "hi": 10.78, "x": 407.5, "y": 66.7, "isLive": false}, {"label": "Aprilie 2026", "fcst": 10.49, "act": 10.71, "lo": 10.05, "hi": 10.93, "x": 431.3, "y": 63.6, "isLive": false}, {"label": "Mai 2026", "fcst": 11.16, "act": 10.85, "lo": 10.72, "hi": 11.6, "x": 455.2, "y": 49.1, "isLive": false}, {"label": "Iunie 2026", "fcst": 10.58, "act": 10.42, "lo": 10.14, "hi": 11.01, "x": 479.0, "y": 61.8, "isLive": false}, {"label": "Iulie 2026", "fcst": 7.88, "act": 8.16, "lo": 7.44, "hi": 8.31, "x": 502.8, "y": 120.1, "isLive": false}, {"label": "August 2026", "fcst": 6.77, "act": 6.17, "lo": 6.34, "hi": 7.21, "x": 526.7, "y": 143.9, "isLive": false}, {"label": "Septembrie 2026", "fcst": 6.27, "act": 6.61, "lo": 5.83, "hi": 6.71, "x": 550.5, "y": 154.9, "isLive": false}, {"label": "Octombrie 2026", "fcst": 6.78, "act": 6.94, "lo": 6.34, "hi": 7.22, "x": 574.3, "y": 143.8, "isLive": false}, {"label": "Noiembrie 2026", "fcst": 6.85, "act": 6.74, "lo": 6.41, "hi": 7.28, "x": 598.2, "y": 142.4, "isLive": false}, {"label": "Decembrie 2026", "fcst": 6.94, "act": null, "lo": 6.43, "hi": 7.46, "x": 622.0, "y": 140.2, "isLive": true}]</script></div>
+          <div class="chart-wrap" data-chart-wrap="cpi"><svg viewBox="0 0 640 250" class="chart-svg" role="img"><defs><linearGradient id="grad-cpi" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d97706" stop-opacity="0.18"/><stop offset="100%" stop-color="#d97706" stop-opacity="0.0"/></linearGradient></defs><line x1="50" y1="216.0" x2="622" y2="216.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="220.0" text-anchor="end" font-size="11" fill="#6b7280">3.4%</text><line x1="50" y1="166.5" x2="622" y2="166.5" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="170.5" text-anchor="end" font-size="11" fill="#6b7280">5.7%</text><line x1="50" y1="117.0" x2="622" y2="117.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="121.0" text-anchor="end" font-size="11" fill="#6b7280">8.0%</text><line x1="50" y1="67.5" x2="622" y2="67.5" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="71.5" text-anchor="end" font-size="11" fill="#6b7280">10.3%</text><line x1="50" y1="18.0" x2="622" y2="18.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="22.0" text-anchor="end" font-size="11" fill="#6b7280">12.6%</text><polygon points="50.0,216.0 50.0,174.8 73.8,184.0 97.7,184.6 121.5,179.8 145.3,176.7 169.2,166.9 193.0,168.6 216.8,166.3 240.7,74.3 264.5,69.3 288.3,80.0 312.2,71.7 336.0,76.0 359.8,84.9 383.7,82.4 407.5,66.7 431.3,63.6 455.2,49.1 479.0,61.8 502.8,120.1 526.7,143.9 550.5,154.9 574.3,143.8 598.2,142.4 622.0,140.2 622.0,216.0" fill="url(#grad-cpi)"/><polygon points="50.0,165.0 73.8,174.2 97.7,174.9 121.5,170.1 145.3,167.1 169.2,157.4 193.0,159.1 216.8,156.9 240.7,64.7 264.5,59.7 288.3,70.5 312.2,62.2 336.0,66.5 359.8,75.5 383.7,73.1 407.5,57.3 431.3,54.1 455.2,39.7 479.0,52.3 502.8,110.7 526.7,134.6 550.5,145.4 574.3,134.3 598.2,132.9 622.0,129.1 622.0,151.4 598.2,151.8 574.3,153.2 550.5,164.4 526.7,153.3 502.8,129.5 479.0,71.2 455.2,58.6 431.3,73.1 407.5,76.0 383.7,91.8 359.8,94.4 336.0,85.4 312.2,81.2 288.3,89.6 264.5,78.8 240.7,84.0 216.8,175.8 193.0,178.1 169.2,176.4 145.3,186.3 121.5,189.4 97.7,194.3 73.8,193.7 50.0,184.6" fill="#d97706" fill-opacity="0.11"/><polyline fill="none" stroke="#d97706" stroke-width="2.6" points="50.0,174.8 73.8,184.0 97.7,184.6 121.5,179.8 145.3,176.7 169.2,166.9 193.0,168.6 216.8,166.3 240.7,74.3 264.5,69.3 288.3,80.0 312.2,71.7 336.0,76.0 359.8,84.9 383.7,82.4 407.5,66.7 431.3,63.6 455.2,49.1 479.0,61.8 502.8,120.1 526.7,143.9 550.5,154.9 574.3,143.8 598.2,142.4 622.0,140.2"/><polyline fill="none" stroke="#0b192c" stroke-width="2" stroke-dasharray="4,3" points="50.0,179.2 73.8,183.3 97.7,181.8 121.5,185.3 145.3,185.5 169.2,172.5 193.0,168.0 216.8,120.9 240.7,77.4 264.5,76.8 288.3,79.4 312.2,79.4 336.0,80.9 359.8,82.4 383.7,89.1 407.5,77.0 431.3,58.9 455.2,55.8 479.0,65.1 502.8,114.0 526.7,157.0 550.5,147.5 574.3,140.3 598.2,144.7"/><circle cx="50.0" cy="179.2" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="73.8" cy="183.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="97.7" cy="181.8" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="121.5" cy="185.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="145.3" cy="185.5" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="169.2" cy="172.5" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="193.0" cy="168.0" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="216.8" cy="120.9" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="240.7" cy="77.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="264.5" cy="76.8" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="288.3" cy="79.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="312.2" cy="79.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="336.0" cy="80.9" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="359.8" cy="82.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="383.7" cy="89.1" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="407.5" cy="77.0" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="431.3" cy="58.9" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="455.2" cy="55.8" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="479.0" cy="65.1" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="502.8" cy="114.0" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="526.7" cy="157.0" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="550.5" cy="147.5" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="574.3" cy="140.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="598.2" cy="144.7" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle class="live-halo" cx="622.0" cy="140.2" r="9" fill="#d97706" fill-opacity="0.26"/><circle cx="622.0" cy="140.2" r="5.2" fill="#d97706" stroke="#ffffff" stroke-width="2"/><line class="hover-line" x1="0" y1="18" x2="0" y2="216" stroke="#d97706" stroke-width="1.2" stroke-dasharray="3,2" visibility="hidden"/><circle class="hover-dot" cx="0" cy="0" r="5" fill="#d97706" stroke="#ffffff" stroke-width="2" visibility="hidden"/><text x="50.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">dec &#x27;24</text><text x="193.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">iun &#x27;25</text><text x="336.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">dec &#x27;25</text><text x="479.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">iun &#x27;26</text><text x="622.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">dec &#x27;26</text><rect class="pt-hit" data-chart="cpi" data-idx="0" x="50.0" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="1" x="61.9" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="2" x="85.7" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="3" x="109.6" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="4" x="133.4" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="5" x="157.3" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="6" x="181.1" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="7" x="204.9" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="8" x="228.8" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="9" x="252.6" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="10" x="276.4" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="11" x="300.2" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="12" x="324.1" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="13" x="347.9" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="14" x="371.8" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="15" x="395.6" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="16" x="419.4" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="17" x="443.2" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="18" x="467.1" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="19" x="490.9" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="20" x="514.8" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="21" x="538.6" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="22" x="562.4" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="23" x="586.3" y="18" width="23.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="cpi" data-idx="24" x="610.1" y="18" width="23.8" height="198" fill="transparent"/></svg><div class="chart-tooltip" id="tip-cpi"></div><script type="application/json" id="data-cpi">[{"label": "Decembrie 2024", "fcst": 5.34, "act": 5.14, "lo": 4.89, "hi": 5.8, "x": 50.0, "y": 174.8, "isLive": false}, {"label": "Ianuarie 2025", "fcst": 4.92, "act": 4.95, "lo": 4.47, "hi": 5.37, "x": 73.8, "y": 184.0, "isLive": false}, {"label": "Februarie 2025", "fcst": 4.89, "act": 5.02, "lo": 4.44, "hi": 5.34, "x": 97.7, "y": 184.6, "isLive": false}, {"label": "Martie 2025", "fcst": 5.11, "act": 4.86, "lo": 4.67, "hi": 5.56, "x": 121.5, "y": 179.8, "isLive": false}, {"label": "Aprilie 2025", "fcst": 5.26, "act": 4.85, "lo": 4.81, "hi": 5.7, "x": 145.3, "y": 176.7, "isLive": false}, {"label": "Mai 2025", "fcst": 5.71, "act": 5.45, "lo": 5.27, "hi": 6.15, "x": 169.2, "y": 166.9, "isLive": false}, {"label": "Iunie 2025", "fcst": 5.63, "act": 5.66, "lo": 5.19, "hi": 6.07, "x": 193.0, "y": 168.6, "isLive": false}, {"label": "Iulie 2025", "fcst": 5.74, "act": 7.84, "lo": 5.3, "hi": 6.17, "x": 216.8, "y": 166.3, "isLive": false}, {"label": "August 2025", "fcst": 10.0, "act": 9.85, "lo": 9.55, "hi": 10.44, "x": 240.7, "y": 74.3, "isLive": false}, {"label": "Septembrie 2025", "fcst": 10.23, "act": 9.88, "lo": 9.79, "hi": 10.67, "x": 264.5, "y": 69.3, "isLive": false}, {"label": "Octombrie 2025", "fcst": 9.73, "act": 9.76, "lo": 9.29, "hi": 10.17, "x": 288.3, "y": 80.0, "isLive": false}, {"label": "Noiembrie 2025", "fcst": 10.12, "act": 9.76, "lo": 9.68, "hi": 10.56, "x": 312.2, "y": 71.7, "isLive": false}, {"label": "Decembrie 2025", "fcst": 9.92, "act": 9.69, "lo": 9.48, "hi": 10.36, "x": 336.0, "y": 76.0, "isLive": false}, {"label": "Ianuarie 2026", "fcst": 9.5, "act": 9.62, "lo": 9.07, "hi": 9.94, "x": 359.8, "y": 84.9, "isLive": false}, {"label": "Februarie 2026", "fcst": 9.62, "act": 9.31, "lo": 9.18, "hi": 10.05, "x": 383.7, "y": 82.4, "isLive": false}, {"label": "Martie 2026", "fcst": 10.35, "act": 9.87, "lo": 9.92, "hi": 10.78, "x": 407.5, "y": 66.7, "isLive": false}, {"label": "Aprilie 2026", "fcst": 10.49, "act": 10.71, "lo": 10.05, "hi": 10.93, "x": 431.3, "y": 63.6, "isLive": false}, {"label": "Mai 2026", "fcst": 11.16, "act": 10.85, "lo": 10.72, "hi": 11.6, "x": 455.2, "y": 49.1, "isLive": false}, {"label": "Iunie 2026", "fcst": 10.58, "act": 10.42, "lo": 10.14, "hi": 11.01, "x": 479.0, "y": 61.8, "isLive": false}, {"label": "Iulie 2026", "fcst": 7.88, "act": 8.16, "lo": 7.44, "hi": 8.31, "x": 502.8, "y": 120.1, "isLive": false}, {"label": "August 2026", "fcst": 6.77, "act": 6.17, "lo": 6.34, "hi": 7.21, "x": 526.7, "y": 143.9, "isLive": false}, {"label": "Septembrie 2026", "fcst": 6.27, "act": 6.61, "lo": 5.83, "hi": 6.71, "x": 550.5, "y": 154.9, "isLive": false}, {"label": "Octombrie 2026", "fcst": 6.78, "act": 6.94, "lo": 6.34, "hi": 7.22, "x": 574.3, "y": 143.8, "isLive": false}, {"label": "Noiembrie 2026", "fcst": 6.85, "act": 6.74, "lo": 6.41, "hi": 7.28, "x": 598.2, "y": 142.4, "isLive": false}, {"label": "Decembrie 2026", "fcst": 6.94, "act": null, "lo": 6.43, "hi": 7.46, "x": 622.0, "y": 140.2, "isLive": true}]</script></div>
           <div class="chart-hint">Mișcă cursorul (sau atinge graficul) pentru valorile lunare.</div>
           <div class="actions">
             <a class="btn btn-primary" href="cards/cpi_card.svg" target="_blank">
@@ -560,7 +763,7 @@
           </div>
         </article>
 
-        <article class="card">
+        <article class="card card-gdp">
           <div class="card-top">
             <span class="kicker">Creștere PIB · T4 2026</span>
             <span class="model-tag">Ansamblu 3 modele</span>
@@ -592,11 +795,15 @@
             </div>
           </div>
           <div class="chart-legend">
-            <span class="leg-item"><span class="sw-line"></span>Ansamblu Semnal (T-7)</span>
+            <span class="leg-item">
+              <span class="sw-line" style="background:#2563eb;"></span>Ansamblu Semnal (T-7)
+            </span>
             <span class="leg-item"><span class="sw-dash"></span>Semnal INS</span>
-            <span class="leg-item"><span class="sw-band"></span>Interval 80%</span>
+            <span class="leg-item">
+              <span class="sw-band" style="background:rgba(37,99,235,0.18);"></span>Interval 80%
+            </span>
           </div>
-          <div class="chart-wrap" data-chart-wrap="gdp"><svg viewBox="0 0 640 250" class="chart-svg" role="img"><line x1="50" y1="216.0" x2="622" y2="216.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="220.0" text-anchor="end" font-size="11" fill="#6b7280">-2.6%</text><line x1="50" y1="166.5" x2="622" y2="166.5" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="170.5" text-anchor="end" font-size="11" fill="#6b7280">-1.1%</text><line x1="50" y1="117.0" x2="622" y2="117.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="121.0" text-anchor="end" font-size="11" fill="#6b7280">0.5%</text><line x1="50" y1="67.5" x2="622" y2="67.5" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="71.5" text-anchor="end" font-size="11" fill="#6b7280">2.0%</text><line x1="50" y1="18.0" x2="622" y2="18.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="22.0" text-anchor="end" font-size="11" fill="#6b7280">3.5%</text><line x1="50" y1="131.9" x2="622" y2="131.9" stroke="#9ca3af" stroke-dasharray="4,3" stroke-width="1.2"/><polygon points="50.0,61.0 85.8,63.5 121.5,63.2 157.2,68.4 193.0,72.8 228.8,39.7 264.5,68.8 300.2,100.0 336.0,63.1 371.8,92.7 407.5,86.2 443.2,91.4 479.0,90.9 514.8,84.0 550.5,88.5 586.2,56.7 622.0,79.1 622.0,158.8 586.2,136.9 550.5,169.5 514.8,165.9 479.0,169.5 443.2,170.9 407.5,166.4 371.8,173.7 336.0,145.0 300.2,182.3 264.5,151.4 228.8,122.6 193.0,156.1 157.2,152.0 121.5,147.2 85.8,147.9 50.0,145.9" fill="#0f766e" fill-opacity="0.14"/><polyline fill="none" stroke="#0f766e" stroke-width="2.4" points="50.0,103.5 85.8,105.7 121.5,105.2 157.2,110.2 193.0,114.4 228.8,81.1 264.5,110.1 300.2,141.2 336.0,104.0 371.8,133.2 407.5,126.3 443.2,131.1 479.0,130.2 514.8,125.0 550.5,129.0 586.2,96.8 622.0,118.9"/><polyline fill="none" stroke="#0b192c" stroke-width="2" stroke-dasharray="4,3" points="50.0,95.8 85.8,127.2 121.5,102.4 157.2,119.1 193.0,143.7 228.8,116.9 264.5,128.2 300.2,133.3 336.0,106.3 371.8,133.0 407.5,91.4 443.2,139.1 479.0,194.3 514.8,139.5 550.5,132.8 586.2,61.7"/><circle cx="50.0" cy="95.8" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="85.8" cy="127.2" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="121.5" cy="102.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="157.2" cy="119.1" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="193.0" cy="143.7" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="228.8" cy="116.9" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="264.5" cy="128.2" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="300.2" cy="133.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="336.0" cy="106.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="371.8" cy="133.0" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="407.5" cy="91.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="443.2" cy="139.1" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="479.0" cy="194.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="514.8" cy="139.5" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="550.5" cy="132.8" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="586.2" cy="61.7" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="622.0" cy="118.9" r="5.2" fill="#0f766e" stroke="#ffffff" stroke-width="2"/><line class="hover-line" x1="0" y1="18" x2="0" y2="216" stroke="#0f766e" stroke-width="1" stroke-dasharray="3,2" visibility="hidden"/><circle class="hover-dot" cx="0" cy="0" r="5" fill="#0f766e" stroke="#ffffff" stroke-width="2" visibility="hidden"/><text x="50.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">T4 &#x27;22</text><text x="193.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">T4 &#x27;23</text><text x="336.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">T4 &#x27;24</text><text x="479.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">T4 &#x27;25</text><text x="622.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">T4 &#x27;26</text><rect class="pt-hit" data-chart="gdp" data-idx="0" x="50.0" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="1" x="67.9" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="2" x="103.6" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="3" x="139.4" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="4" x="175.1" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="5" x="210.9" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="6" x="246.6" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="7" x="282.4" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="8" x="318.1" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="9" x="353.9" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="10" x="389.6" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="11" x="425.4" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="12" x="461.1" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="13" x="496.9" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="14" x="532.6" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="15" x="568.4" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="16" x="604.1" y="18" width="35.8" height="198" fill="transparent"/></svg><div class="chart-tooltip" id="tip-gdp"></div><script type="application/json" id="data-gdp">[{"label": "T4 2022", "fcst": 0.87, "act": 1.1, "lo": -0.43, "hi": 2.16, "x": 50.0, "y": 103.5, "isLive": false}, {"label": "T1 2023", "fcst": 0.8, "act": 0.14, "lo": -0.49, "hi": 2.09, "x": 85.8, "y": 105.7, "isLive": false}, {"label": "T2 2023", "fcst": 0.81, "act": 0.9, "lo": -0.47, "hi": 2.09, "x": 121.5, "y": 105.2, "isLive": false}, {"label": "T3 2023", "fcst": 0.66, "act": 0.39, "lo": -0.61, "hi": 1.94, "x": 157.2, "y": 110.2, "isLive": false}, {"label": "T4 2023", "fcst": 0.53, "act": -0.36, "lo": -0.74, "hi": 1.8, "x": 193.0, "y": 114.4, "isLive": false}, {"label": "T1 2024", "fcst": 1.55, "act": 0.46, "lo": 0.28, "hi": 2.81, "x": 228.8, "y": 81.1, "isLive": false}, {"label": "T2 2024", "fcst": 0.66, "act": 0.11, "lo": -0.6, "hi": 1.92, "x": 264.5, "y": 110.1, "isLive": false}, {"label": "T3 2024", "fcst": -0.28, "act": -0.04, "lo": -1.54, "hi": 0.97, "x": 300.2, "y": 141.2, "isLive": false}, {"label": "T4 2024", "fcst": 0.85, "act": 0.78, "lo": -0.4, "hi": 2.1, "x": 336.0, "y": 104.0, "isLive": false}, {"label": "T1 2025", "fcst": -0.04, "act": -0.04, "lo": -1.28, "hi": 1.2, "x": 371.8, "y": 133.2, "isLive": false}, {"label": "T2 2025", "fcst": 0.17, "act": 1.23, "lo": -1.05, "hi": 1.39, "x": 407.5, "y": 126.3, "isLive": false}, {"label": "T3 2025", "fcst": 0.02, "act": -0.22, "lo": -1.19, "hi": 1.23, "x": 443.2, "y": 131.1, "isLive": false}, {"label": "T4 2025", "fcst": 0.05, "act": -1.91, "lo": -1.15, "hi": 1.25, "x": 479.0, "y": 130.2, "isLive": false}, {"label": "T1 2026", "fcst": 0.21, "act": -0.23, "lo": -1.04, "hi": 1.46, "x": 514.8, "y": 125.0, "isLive": false}, {"label": "T2 2026", "fcst": 0.09, "act": -0.03, "lo": -1.15, "hi": 1.32, "x": 550.5, "y": 129.0, "isLive": false}, {"label": "T3 2026", "fcst": 1.07, "act": 2.14, "lo": -0.15, "hi": 2.29, "x": 586.2, "y": 96.8, "isLive": false}, {"label": "T4 2026", "fcst": 0.39, "act": null, "lo": -0.82, "hi": 1.61, "x": 622.0, "y": 118.9, "isLive": true}]</script></div>
+          <div class="chart-wrap" data-chart-wrap="gdp"><svg viewBox="0 0 640 250" class="chart-svg" role="img"><defs><linearGradient id="grad-gdp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2563eb" stop-opacity="0.18"/><stop offset="100%" stop-color="#2563eb" stop-opacity="0.0"/></linearGradient></defs><line x1="50" y1="216.0" x2="622" y2="216.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="220.0" text-anchor="end" font-size="11" fill="#6b7280">-2.6%</text><line x1="50" y1="166.5" x2="622" y2="166.5" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="170.5" text-anchor="end" font-size="11" fill="#6b7280">-1.1%</text><line x1="50" y1="117.0" x2="622" y2="117.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="121.0" text-anchor="end" font-size="11" fill="#6b7280">0.5%</text><line x1="50" y1="67.5" x2="622" y2="67.5" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="71.5" text-anchor="end" font-size="11" fill="#6b7280">2.0%</text><line x1="50" y1="18.0" x2="622" y2="18.0" stroke="#e5e1d8" stroke-width="1"/><text x="42" y="22.0" text-anchor="end" font-size="11" fill="#6b7280">3.5%</text><line x1="50" y1="131.9" x2="622" y2="131.9" stroke="#9ca3af" stroke-dasharray="4,3" stroke-width="1.2"/><polygon points="50.0,216.0 50.0,103.5 85.8,105.7 121.5,105.2 157.2,110.2 193.0,114.4 228.8,81.1 264.5,110.1 300.2,141.2 336.0,104.0 371.8,133.2 407.5,126.3 443.2,131.1 479.0,130.2 514.8,125.0 550.5,129.0 586.2,96.8 622.0,118.9 622.0,216.0" fill="url(#grad-gdp)"/><polygon points="50.0,61.0 85.8,63.5 121.5,63.2 157.2,68.4 193.0,72.8 228.8,39.7 264.5,68.8 300.2,100.0 336.0,63.1 371.8,92.7 407.5,86.2 443.2,91.4 479.0,90.9 514.8,84.0 550.5,88.5 586.2,56.7 622.0,79.1 622.0,158.8 586.2,136.9 550.5,169.5 514.8,165.9 479.0,169.5 443.2,170.9 407.5,166.4 371.8,173.7 336.0,145.0 300.2,182.3 264.5,151.4 228.8,122.6 193.0,156.1 157.2,152.0 121.5,147.2 85.8,147.9 50.0,145.9" fill="#2563eb" fill-opacity="0.11"/><polyline fill="none" stroke="#2563eb" stroke-width="2.6" points="50.0,103.5 85.8,105.7 121.5,105.2 157.2,110.2 193.0,114.4 228.8,81.1 264.5,110.1 300.2,141.2 336.0,104.0 371.8,133.2 407.5,126.3 443.2,131.1 479.0,130.2 514.8,125.0 550.5,129.0 586.2,96.8 622.0,118.9"/><polyline fill="none" stroke="#0b192c" stroke-width="2" stroke-dasharray="4,3" points="50.0,95.8 85.8,127.2 121.5,102.4 157.2,119.1 193.0,143.7 228.8,116.9 264.5,128.2 300.2,133.3 336.0,106.3 371.8,133.0 407.5,91.4 443.2,139.1 479.0,194.3 514.8,139.5 550.5,132.8 586.2,61.7"/><circle cx="50.0" cy="95.8" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="85.8" cy="127.2" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="121.5" cy="102.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="157.2" cy="119.1" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="193.0" cy="143.7" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="228.8" cy="116.9" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="264.5" cy="128.2" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="300.2" cy="133.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="336.0" cy="106.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="371.8" cy="133.0" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="407.5" cy="91.4" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="443.2" cy="139.1" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="479.0" cy="194.3" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="514.8" cy="139.5" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="550.5" cy="132.8" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle cx="586.2" cy="61.7" r="3" fill="#0b192c" stroke="#ffffff" stroke-width="1"/><circle class="live-halo" cx="622.0" cy="118.9" r="9" fill="#2563eb" fill-opacity="0.26"/><circle cx="622.0" cy="118.9" r="5.2" fill="#2563eb" stroke="#ffffff" stroke-width="2"/><line class="hover-line" x1="0" y1="18" x2="0" y2="216" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="3,2" visibility="hidden"/><circle class="hover-dot" cx="0" cy="0" r="5" fill="#2563eb" stroke="#ffffff" stroke-width="2" visibility="hidden"/><text x="50.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">T4 &#x27;22</text><text x="193.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">T4 &#x27;23</text><text x="336.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">T4 &#x27;24</text><text x="479.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">T4 &#x27;25</text><text x="622.0" y="241" text-anchor="middle" font-size="11" fill="#6b7280">T4 &#x27;26</text><rect class="pt-hit" data-chart="gdp" data-idx="0" x="50.0" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="1" x="67.9" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="2" x="103.6" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="3" x="139.4" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="4" x="175.1" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="5" x="210.9" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="6" x="246.6" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="7" x="282.4" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="8" x="318.1" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="9" x="353.9" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="10" x="389.6" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="11" x="425.4" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="12" x="461.1" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="13" x="496.9" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="14" x="532.6" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="15" x="568.4" y="18" width="35.8" height="198" fill="transparent"/><rect class="pt-hit" data-chart="gdp" data-idx="16" x="604.1" y="18" width="35.8" height="198" fill="transparent"/></svg><div class="chart-tooltip" id="tip-gdp"></div><script type="application/json" id="data-gdp">[{"label": "T4 2022", "fcst": 0.87, "act": 1.1, "lo": -0.43, "hi": 2.16, "x": 50.0, "y": 103.5, "isLive": false}, {"label": "T1 2023", "fcst": 0.8, "act": 0.14, "lo": -0.49, "hi": 2.09, "x": 85.8, "y": 105.7, "isLive": false}, {"label": "T2 2023", "fcst": 0.81, "act": 0.9, "lo": -0.47, "hi": 2.09, "x": 121.5, "y": 105.2, "isLive": false}, {"label": "T3 2023", "fcst": 0.66, "act": 0.39, "lo": -0.61, "hi": 1.94, "x": 157.2, "y": 110.2, "isLive": false}, {"label": "T4 2023", "fcst": 0.53, "act": -0.36, "lo": -0.74, "hi": 1.8, "x": 193.0, "y": 114.4, "isLive": false}, {"label": "T1 2024", "fcst": 1.55, "act": 0.46, "lo": 0.28, "hi": 2.81, "x": 228.8, "y": 81.1, "isLive": false}, {"label": "T2 2024", "fcst": 0.66, "act": 0.11, "lo": -0.6, "hi": 1.92, "x": 264.5, "y": 110.1, "isLive": false}, {"label": "T3 2024", "fcst": -0.28, "act": -0.04, "lo": -1.54, "hi": 0.97, "x": 300.2, "y": 141.2, "isLive": false}, {"label": "T4 2024", "fcst": 0.85, "act": 0.78, "lo": -0.4, "hi": 2.1, "x": 336.0, "y": 104.0, "isLive": false}, {"label": "T1 2025", "fcst": -0.04, "act": -0.04, "lo": -1.28, "hi": 1.2, "x": 371.8, "y": 133.2, "isLive": false}, {"label": "T2 2025", "fcst": 0.17, "act": 1.23, "lo": -1.05, "hi": 1.39, "x": 407.5, "y": 126.3, "isLive": false}, {"label": "T3 2025", "fcst": 0.02, "act": -0.22, "lo": -1.19, "hi": 1.23, "x": 443.2, "y": 131.1, "isLive": false}, {"label": "T4 2025", "fcst": 0.05, "act": -1.91, "lo": -1.15, "hi": 1.25, "x": 479.0, "y": 130.2, "isLive": false}, {"label": "T1 2026", "fcst": 0.21, "act": -0.23, "lo": -1.04, "hi": 1.46, "x": 514.8, "y": 125.0, "isLive": false}, {"label": "T2 2026", "fcst": 0.09, "act": -0.03, "lo": -1.15, "hi": 1.32, "x": 550.5, "y": 129.0, "isLive": false}, {"label": "T3 2026", "fcst": 1.07, "act": 2.14, "lo": -0.15, "hi": 2.29, "x": 586.2, "y": 96.8, "isLive": false}, {"label": "T4 2026", "fcst": 0.39, "act": null, "lo": -0.82, "hi": 1.61, "x": 622.0, "y": 118.9, "isLive": true}]</script></div>
           <div class="chart-hint">
             Mișcă cursorul (sau atinge graficul) pentru valorile trimestriale.
           </div>
@@ -623,7 +830,7 @@
           <p class="card-desc">
             Contribuția fiecărui coș la ritmul lunar estimat de +0.41%.
           </p>
-          <div class="div-list"><div class="div-row"><div class="div-head"><span class="div-label">Alimentare<span class="row-meta">32.5% coș · +0.78% m/m</span></span><span class="div-val pos">+0.252 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:100.0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Combustibili<span class="row-meta">8.4% coș · -1.68% m/m</span></span><span class="div-val neg">-0.140 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:55.7%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Energie (electricitate &amp; gaze)<span class="row-meta">6.5% coș · +0.77% m/m</span></span><span class="div-val pos">+0.050 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:19.9%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Nealimentare (fără energie/comb.)<span class="row-meta">32.0% coș · +0.45% m/m</span></span><span class="div-val pos">+0.144 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:56.9%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Servicii<span class="row-meta">20.6% coș · +0.52% m/m</span></span><span class="div-val pos">+0.107 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:42.3%"></div></div></div></div></div>
+          <div class="div-list"><div class="div-row"><div class="div-head"><span class="div-label">Alimentare<span class="row-meta">32.5% coș · +0.78% m/m</span></span><span class="div-val pos">+0.252 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="0%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="100.0%" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Combustibili<span class="row-meta">8.4% coș · -1.68% m/m</span></span><span class="div-val neg">-0.140 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="55.7%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="0%" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Energie (electricitate &amp; gaze)<span class="row-meta">6.5% coș · +0.77% m/m</span></span><span class="div-val pos">+0.050 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="0%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="19.9%" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Nealimentare (fără energie/comb.)<span class="row-meta">32.0% coș · +0.45% m/m</span></span><span class="div-val pos">+0.144 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="0%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="56.9%" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Servicii<span class="row-meta">20.6% coș · +0.52% m/m</span></span><span class="div-val pos">+0.107 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="0%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="42.3%" style="width:0%"></div></div></div></div></div>
           <div class="card-foot-note">
             Total estimat m/m: <strong>+0.41%</strong>
           </div>
@@ -634,7 +841,7 @@
           <p class="card-desc">
             Efectul datelor noi (carburanți, curs, energie, așteptări) asupra estimării anuale.
           </p>
-          <div class="div-list"><div class="div-row"><div class="div-head"><span class="div-label">Alimentare</span><span class="div-val neg">-0.008 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:15.2%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Combustibili</span><span class="div-val neg">-0.014 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:27.7%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Energie (electricitate &amp; gaze)</span><span class="div-val flat">+0.000 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Nealimentare (fără energie/comb.)</span><span class="div-val neg">-0.004 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:7.2%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Servicii</span><span class="div-val neg">-0.010 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:19.1%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:0%"></div></div></div></div></div>
+          <div class="div-list"><div class="div-row"><div class="div-head"><span class="div-label">Alimentare</span><span class="div-val neg">-0.008 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="15.2%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="0%" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Combustibili</span><span class="div-val neg">-0.014 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="27.7%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="0%" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Energie (electricitate &amp; gaze)</span><span class="div-val flat">+0.000 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="0%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="0%" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Nealimentare (fără energie/comb.)</span><span class="div-val neg">-0.004 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="7.2%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="0%" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Servicii</span><span class="div-val neg">-0.010 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="19.1%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="0%" style="width:0%"></div></div></div></div></div>
           <div class="card-foot-note">
             Variație netă 7 zile: <strong>-0.14 pp</strong>
           </div>
@@ -646,7 +853,7 @@
             Impactul seriilor lunare noi asupra factorului Kalman pentru
             T4 2026.
           </p>
-          <div class="div-list"><div class="div-row"><div class="div-head"><span class="div-label">Comerț cu amănuntul (SA)<span class="row-meta">oct &#x27;26</span></span><span class="div-val pos">+0.025 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:50.0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Re-estimare &amp; revizuire PIB anterior<span class="row-meta">dec &#x27;26</span></span><span class="div-val flat">+0.000 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" style="width:0%"></div></div></div></div></div>
+          <div class="div-list"><div class="div-row"><div class="div-head"><span class="div-label">Comerț cu amănuntul (SA)<span class="row-meta">oct &#x27;26</span></span><span class="div-val pos">+0.025 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="0%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="50.0%" style="width:0%"></div></div></div></div><div class="div-row"><div class="div-head"><span class="div-label">Re-estimare &amp; revizuire PIB anterior<span class="row-meta">dec &#x27;26</span></span><span class="div-val flat">+0.000 pp</span></div><div class="div-track"><div class="div-half left"><div class="div-fill neg" data-target-w="0%" style="width:0%"></div></div><div class="div-zero"></div><div class="div-half right"><div class="div-fill pos" data-target-w="0%" style="width:0%"></div></div></div></div></div>
           <div class="card-foot-note">
             Impact net Kalman: <strong>+0.025 pp</strong> ·
             MIDAS: <strong>+0.27%</strong>
@@ -671,8 +878,15 @@
       </div>
       <h3 class="subhead">Inflație IPC — model pe 5 componente + calendar fiscal</h3>
       <div class="table-wrap"><table><thead><tr><th>Indicator</th><th>Moment estimare</th><th>Luni evaluate</th><th>Eroare model (RMSE)</th><th>Random Walk</th><th>AR(1)</th><th>Vs. Random Walk</th><th>Test DM (p-val)</th><th>Acoperire 80%</th></tr></thead><tbody><tr><td>Inflație lunară (m/m)</td><td>T-30 zile</td><td>124</td><td><strong>0.494 pp</strong></td><td>0.643 pp</td><td>0.585 pp</td><td><span class="badge-good">0.769×</span></td><td><span class="badge-good">0.009 ★</span></td><td>79.0%</td></tr><tr><td>Inflație lunară (m/m)</td><td>T-14 zile</td><td>124</td><td><strong>0.457 pp</strong></td><td>0.592 pp</td><td>0.549 pp</td><td><span class="badge-good">0.771×</span></td><td>0.073</td><td>78.2%</td></tr><tr><td>Inflație lunară (m/m)</td><td>T-7 zile</td><td>124</td><td><strong>0.449 pp</strong></td><td>0.592 pp</td><td>0.549 pp</td><td><span class="badge-good">0.758×</span></td><td>0.063</td><td>79.8%</td></tr><tr><td>Inflație lunară (m/m)</td><td>T-2 zile</td><td>124</td><td><strong>0.449 pp</strong></td><td>0.592 pp</td><td>0.549 pp</td><td><span class="badge-good">0.758×</span></td><td>0.063</td><td>79.8%</td></tr><tr><td>Inflație anuală (an/an)</td><td>T-30 zile</td><td>124</td><td><strong>0.602 pp</strong></td><td>0.966 pp</td><td>1.029 pp</td><td><span class="badge-good">0.624×</span></td><td><span class="badge-good">0.002 ★</span></td><td>78.2%</td></tr><tr><td>Inflație anuală (an/an)</td><td>T-14 zile</td><td>124</td><td><strong>0.488 pp</strong></td><td>0.779 pp</td><td>0.809 pp</td><td><span class="badge-good">0.627×</span></td><td><span class="badge-good">0.001 ★</span></td><td>77.4%</td></tr><tr><td>Inflație anuală (an/an)</td><td>T-7 zile</td><td>124</td><td><strong>0.480 pp</strong></td><td>0.779 pp</td><td>0.809 pp</td><td><span class="badge-good">0.617×</span></td><td><span class="badge-good">0.001 ★</span></td><td>79.8%</td></tr><tr><td>Inflație anuală (an/an)</td><td>T-2 zile</td><td>124</td><td><strong>0.480 pp</strong></td><td>0.779 pp</td><td>0.809 pp</td><td><span class="badge-good">0.617×</span></td><td><span class="badge-good">0.001 ★</span></td><td>79.8%</td></tr></tbody></table></div>
-      <h3 class="subhead">PIB — Bridge, Almon MIDAS, DFM Kalman și Ansamblu</h3>
-      <div class="table-wrap"><table><thead><tr><th>Indicator</th><th>Tip adevăr INS</th><th>Moment</th><th>Model</th><th>Eroare model (RMSE)</th><th>Random Walk</th><th>Medie istorică</th><th>Vs. RW</th><th>Vs. Medie</th><th>Acoperire 80%</th></tr></thead><tbody><tr><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>Bridge</td><td><strong>1.913 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.538×</span></td><td><span class="badge-good">0.761×</span></td><td>81.4%</td></tr><tr class="row-hi"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.939 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.545×</span></td><td><span class="badge-good">0.771×</span></td><td>86.0%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>DFM Kalman</td><td><strong>1.997 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.561×</span></td><td><span class="badge-good">0.794×</span></td><td>83.7%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>Almon MIDAS</td><td><strong>2.084 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.586×</span></td><td><span class="badge-good">0.829×</span></td><td>83.7%</td></tr><tr class="row-hi"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.725 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.485×</span></td><td><span class="badge-good">0.686×</span></td><td>86.0%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>Bridge</td><td><strong>1.806 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.508×</span></td><td><span class="badge-good">0.718×</span></td><td>81.4%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>DFM Kalman</td><td><strong>1.997 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.561×</span></td><td><span class="badge-good">0.794×</span></td><td>83.7%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>Almon MIDAS</td><td><strong>2.079 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.584×</span></td><td><span class="badge-good">0.827×</span></td><td>81.4%</td></tr><tr class="row-hi"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.742 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.490×</span></td><td><span class="badge-good">0.693×</span></td><td>86.0%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>Bridge</td><td><strong>1.809 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.509×</span></td><td><span class="badge-good">0.720×</span></td><td>81.4%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>DFM Kalman</td><td><strong>2.108 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.593×</span></td><td><span class="badge-good">0.838×</span></td><td>83.7%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>Almon MIDAS</td><td><strong>2.117 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.595×</span></td><td><span class="badge-good">0.842×</span></td><td>83.7%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>DFM Kalman</td><td><strong>1.785 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.533×</span></td><td><span class="badge-good">0.835×</span></td><td>79.1%</td></tr><tr class="row-hi"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.832 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.547×</span></td><td><span class="badge-good">0.857×</span></td><td>79.1%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>Bridge</td><td><strong>1.890 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.564×</span></td><td><span class="badge-good">0.884×</span></td><td>76.7%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>Almon MIDAS</td><td><strong>1.991 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.594×</span></td><td><span class="badge-good">0.932×</span></td><td>81.4%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>DFM Kalman</td><td><strong>1.786 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.533×</span></td><td><span class="badge-good">0.836×</span></td><td>79.1%</td></tr><tr class="row-hi"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.814 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.541×</span></td><td><span class="badge-good">0.849×</span></td><td>79.1%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>Bridge</td><td><strong>1.827 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.545×</span></td><td><span class="badge-good">0.855×</span></td><td>76.7%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>Almon MIDAS</td><td><strong>1.988 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.593×</span></td><td><span class="badge-good">0.930×</span></td><td>81.4%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>Bridge</td><td><strong>1.828 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.545×</span></td><td><span class="badge-good">0.855×</span></td><td>76.7%</td></tr><tr class="row-hi"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.855 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.553×</span></td><td><span class="badge-good">0.868×</span></td><td>79.1%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>DFM Kalman</td><td><strong>1.860 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.555×</span></td><td><span class="badge-good">0.870×</span></td><td>79.1%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>Almon MIDAS</td><td><strong>2.023 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.604×</span></td><td><span class="badge-good">0.947×</span></td><td>81.4%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>Bridge</td><td><strong>2.270 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.645×</span></td><td><span class="badge-good">0.589×</span></td><td>81.4%</td></tr><tr class="row-hi"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.305 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.655×</span></td><td><span class="badge-good">0.598×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>DFM Kalman</td><td><strong>2.348 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.668×</span></td><td><span class="badge-good">0.609×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>Almon MIDAS</td><td><strong>2.444 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.695×</span></td><td><span class="badge-good">0.634×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>Bridge</td><td><strong>2.164 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.615×</span></td><td><span class="badge-good">0.562×</span></td><td>83.7%</td></tr><tr class="row-hi"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.239 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.637×</span></td><td><span class="badge-good">0.581×</span></td><td>81.4%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>DFM Kalman</td><td><strong>2.348 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.668×</span></td><td><span class="badge-good">0.609×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>Almon MIDAS</td><td><strong>2.436 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.693×</span></td><td><span class="badge-good">0.632×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>Bridge</td><td><strong>2.166 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.616×</span></td><td><span class="badge-good">0.562×</span></td><td>83.7%</td></tr><tr class="row-hi"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.281 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.648×</span></td><td><span class="badge-good">0.592×</span></td><td>81.4%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>DFM Kalman</td><td><strong>2.445 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.695×</span></td><td><span class="badge-good">0.635×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>Almon MIDAS</td><td><strong>2.463 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.700×</span></td><td><span class="badge-good">0.639×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>Bridge</td><td><strong>2.388 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.700×</span></td><td><span class="badge-good">0.660×</span></td><td>81.4%</td></tr><tr class="row-hi"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.407 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.706×</span></td><td><span class="badge-good">0.666×</span></td><td>81.4%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>DFM Kalman</td><td><strong>2.441 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.716×</span></td><td><span class="badge-good">0.675×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>Almon MIDAS</td><td><strong>2.487 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.730×</span></td><td><span class="badge-good">0.688×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>Bridge</td><td><strong>2.308 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.677×</span></td><td><span class="badge-good">0.638×</span></td><td>79.1%</td></tr><tr class="row-hi"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.372 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.696×</span></td><td><span class="badge-good">0.656×</span></td><td>81.4%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>DFM Kalman</td><td><strong>2.442 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.716×</span></td><td><span class="badge-good">0.675×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>Almon MIDAS</td><td><strong>2.481 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.728×</span></td><td><span class="badge-good">0.686×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>Bridge</td><td><strong>2.307 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.677×</span></td><td><span class="badge-good">0.638×</span></td><td>79.1%</td></tr><tr class="row-hi"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.403 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.705×</span></td><td><span class="badge-good">0.665×</span></td><td>81.4%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>Almon MIDAS</td><td><strong>2.506 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.735×</span></td><td><span class="badge-good">0.693×</span></td><td>79.1%</td></tr><tr><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>DFM Kalman</td><td><strong>2.517 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.738×</span></td><td><span class="badge-good">0.696×</span></td><td>79.1%</td></tr></tbody></table></div>
+      <div class="filter-row">
+        <h3 class="subhead">PIB — Bridge, Almon MIDAS, DFM Kalman și Ansamblu</h3>
+        <div class="pills" id="gdp-filters">
+          <button type="button" class="pill-btn active" data-filter="all">Toate</button>
+          <button type="button" class="pill-btn" data-filter="ensemble">Doar Ansamblu</button>
+          <button type="button" class="pill-btn" data-filter="t7">Doar T-7 zile</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="gdp-acc-table"><thead><tr><th>Indicator</th><th>Tip adevăr INS</th><th>Moment</th><th>Model</th><th>Eroare model (RMSE)</th><th>Random Walk</th><th>Medie istorică</th><th>Vs. RW</th><th>Vs. Medie</th><th>Acoperire 80%</th></tr></thead><tbody><tr data-model="bridge" data-horizon="30"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>Bridge</td><td><strong>1.913 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.538×</span></td><td><span class="badge-good">0.761×</span></td><td>81.4%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="30"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.939 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.545×</span></td><td><span class="badge-good">0.771×</span></td><td>86.0%</td></tr><tr data-model="dfm" data-horizon="30"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>DFM Kalman</td><td><strong>1.997 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.561×</span></td><td><span class="badge-good">0.794×</span></td><td>83.7%</td></tr><tr data-model="midas" data-horizon="30"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>Almon MIDAS</td><td><strong>2.084 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.586×</span></td><td><span class="badge-good">0.829×</span></td><td>83.7%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="14"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.725 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.485×</span></td><td><span class="badge-good">0.686×</span></td><td>86.0%</td></tr><tr data-model="bridge" data-horizon="14"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>Bridge</td><td><strong>1.806 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.508×</span></td><td><span class="badge-good">0.718×</span></td><td>81.4%</td></tr><tr data-model="dfm" data-horizon="14"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>DFM Kalman</td><td><strong>1.997 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.561×</span></td><td><span class="badge-good">0.794×</span></td><td>83.7%</td></tr><tr data-model="midas" data-horizon="14"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>Almon MIDAS</td><td><strong>2.079 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.584×</span></td><td><span class="badge-good">0.827×</span></td><td>81.4%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="7"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.742 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.490×</span></td><td><span class="badge-good">0.693×</span></td><td>86.0%</td></tr><tr data-model="bridge" data-horizon="7"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>Bridge</td><td><strong>1.809 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.509×</span></td><td><span class="badge-good">0.720×</span></td><td>81.4%</td></tr><tr data-model="dfm" data-horizon="7"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>DFM Kalman</td><td><strong>2.108 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.593×</span></td><td><span class="badge-good">0.838×</span></td><td>83.7%</td></tr><tr data-model="midas" data-horizon="7"><td>PIB trimestrial (t/t SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>Almon MIDAS</td><td><strong>2.117 pp</strong></td><td>3.557 pp</td><td>2.515 pp</td><td><span class="badge-good">0.595×</span></td><td><span class="badge-good">0.842×</span></td><td>83.7%</td></tr><tr data-model="dfm" data-horizon="30"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>DFM Kalman</td><td><strong>1.785 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.533×</span></td><td><span class="badge-good">0.835×</span></td><td>79.1%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="30"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.832 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.547×</span></td><td><span class="badge-good">0.857×</span></td><td>79.1%</td></tr><tr data-model="bridge" data-horizon="30"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>Bridge</td><td><strong>1.890 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.564×</span></td><td><span class="badge-good">0.884×</span></td><td>76.7%</td></tr><tr data-model="midas" data-horizon="30"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>Almon MIDAS</td><td><strong>1.991 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.594×</span></td><td><span class="badge-good">0.932×</span></td><td>81.4%</td></tr><tr data-model="dfm" data-horizon="14"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>DFM Kalman</td><td><strong>1.786 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.533×</span></td><td><span class="badge-good">0.836×</span></td><td>79.1%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="14"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.814 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.541×</span></td><td><span class="badge-good">0.849×</span></td><td>79.1%</td></tr><tr data-model="bridge" data-horizon="14"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>Bridge</td><td><strong>1.827 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.545×</span></td><td><span class="badge-good">0.855×</span></td><td>76.7%</td></tr><tr data-model="midas" data-horizon="14"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>Almon MIDAS</td><td><strong>1.988 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.593×</span></td><td><span class="badge-good">0.930×</span></td><td>81.4%</td></tr><tr data-model="bridge" data-horizon="7"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>Bridge</td><td><strong>1.828 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.545×</span></td><td><span class="badge-good">0.855×</span></td><td>76.7%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="7"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>1.855 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.553×</span></td><td><span class="badge-good">0.868×</span></td><td>79.1%</td></tr><tr data-model="dfm" data-horizon="7"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>DFM Kalman</td><td><strong>1.860 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.555×</span></td><td><span class="badge-good">0.870×</span></td><td>79.1%</td></tr><tr data-model="midas" data-horizon="7"><td>PIB trimestrial (t/t SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>Almon MIDAS</td><td><strong>2.023 pp</strong></td><td>3.351 pp</td><td>2.137 pp</td><td><span class="badge-good">0.604×</span></td><td><span class="badge-good">0.947×</span></td><td>81.4%</td></tr><tr data-model="bridge" data-horizon="30"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>Bridge</td><td><strong>2.270 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.645×</span></td><td><span class="badge-good">0.589×</span></td><td>81.4%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="30"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.305 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.655×</span></td><td><span class="badge-good">0.598×</span></td><td>79.1%</td></tr><tr data-model="dfm" data-horizon="30"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>DFM Kalman</td><td><strong>2.348 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.668×</span></td><td><span class="badge-good">0.609×</span></td><td>79.1%</td></tr><tr data-model="midas" data-horizon="30"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-30 zile</td><td>Almon MIDAS</td><td><strong>2.444 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.695×</span></td><td><span class="badge-good">0.634×</span></td><td>79.1%</td></tr><tr data-model="bridge" data-horizon="14"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>Bridge</td><td><strong>2.164 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.615×</span></td><td><span class="badge-good">0.562×</span></td><td>83.7%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="14"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.239 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.637×</span></td><td><span class="badge-good">0.581×</span></td><td>81.4%</td></tr><tr data-model="dfm" data-horizon="14"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>DFM Kalman</td><td><strong>2.348 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.668×</span></td><td><span class="badge-good">0.609×</span></td><td>79.1%</td></tr><tr data-model="midas" data-horizon="14"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-14 zile</td><td>Almon MIDAS</td><td><strong>2.436 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.693×</span></td><td><span class="badge-good">0.632×</span></td><td>79.1%</td></tr><tr data-model="bridge" data-horizon="7"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>Bridge</td><td><strong>2.166 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.616×</span></td><td><span class="badge-good">0.562×</span></td><td>83.7%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="7"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.281 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.648×</span></td><td><span class="badge-good">0.592×</span></td><td>81.4%</td></tr><tr data-model="dfm" data-horizon="7"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>DFM Kalman</td><td><strong>2.445 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.695×</span></td><td><span class="badge-good">0.635×</span></td><td>79.1%</td></tr><tr data-model="midas" data-horizon="7"><td>PIB anual (an/an SA)</td><td>Semnal INS (prima estimare)</td><td>T-7 zile</td><td>Almon MIDAS</td><td><strong>2.463 pp</strong></td><td>3.517 pp</td><td>3.853 pp</td><td><span class="badge-good">0.700×</span></td><td><span class="badge-good">0.639×</span></td><td>79.1%</td></tr><tr data-model="bridge" data-horizon="30"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>Bridge</td><td><strong>2.388 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.700×</span></td><td><span class="badge-good">0.660×</span></td><td>81.4%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="30"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.407 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.706×</span></td><td><span class="badge-good">0.666×</span></td><td>81.4%</td></tr><tr data-model="dfm" data-horizon="30"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>DFM Kalman</td><td><strong>2.441 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.716×</span></td><td><span class="badge-good">0.675×</span></td><td>79.1%</td></tr><tr data-model="midas" data-horizon="30"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-30 zile</td><td>Almon MIDAS</td><td><strong>2.487 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.730×</span></td><td><span class="badge-good">0.688×</span></td><td>79.1%</td></tr><tr data-model="bridge" data-horizon="14"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>Bridge</td><td><strong>2.308 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.677×</span></td><td><span class="badge-good">0.638×</span></td><td>79.1%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="14"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.372 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.696×</span></td><td><span class="badge-good">0.656×</span></td><td>81.4%</td></tr><tr data-model="dfm" data-horizon="14"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>DFM Kalman</td><td><strong>2.442 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.716×</span></td><td><span class="badge-good">0.675×</span></td><td>79.1%</td></tr><tr data-model="midas" data-horizon="14"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-14 zile</td><td>Almon MIDAS</td><td><strong>2.481 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.728×</span></td><td><span class="badge-good">0.686×</span></td><td>79.1%</td></tr><tr data-model="bridge" data-horizon="7"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>Bridge</td><td><strong>2.307 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.677×</span></td><td><span class="badge-good">0.638×</span></td><td>79.1%</td></tr><tr class="row-hi" data-model="gdp_ensemble" data-horizon="7"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td><strong>Ansamblu Semnal</strong></td><td><strong>2.403 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.705×</span></td><td><span class="badge-good">0.665×</span></td><td>81.4%</td></tr><tr data-model="midas" data-horizon="7"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>Almon MIDAS</td><td><strong>2.506 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.735×</span></td><td><span class="badge-good">0.693×</span></td><td>79.1%</td></tr><tr data-model="dfm" data-horizon="7"><td>PIB anual (an/an SA)</td><td>Date finale revizuite</td><td>T-7 zile</td><td>DFM Kalman</td><td><strong>2.517 pp</strong></td><td>3.409 pp</td><td>3.616 pp</td><td><span class="badge-good">0.738×</span></td><td><span class="badge-good">0.696×</span></td><td>79.1%</td></tr></tbody></table></div>
     </section>
 
     <section id="history">
@@ -682,7 +896,7 @@
           Arhivă timestampată din <code>nowcasts.parquet</code> pentru verificare retroactivă.
         </p>
       </div>
-      <div class="table-wrap"><table><thead><tr><th>Indicator</th><th>Perioadă țintă</th><th>Calculat la</th><th>Model</th><th>Estimare</th><th>Interval 80%</th></tr></thead><tbody><tr><td>Inflație lunară (m/m)</td><td>decembrie 2026</td><td>15 dec 2026</td><td>Ridge 5 componente</td><td><strong>0.41%</strong></td><td>-0.02% – 0.84%</td></tr><tr><td>Inflație anuală (an/an)</td><td>decembrie 2026</td><td>15 dec 2026</td><td>Ridge 5 componente</td><td><strong>6.94%</strong></td><td>6.43% – 7.46%</td></tr><tr><td>PIB trimestrial (t/t SA)</td><td>T4 2026</td><td>15 dec 2026</td><td>Ansamblu Semnal</td><td><strong>0.39%</strong></td><td>-0.82% – 1.61%</td></tr><tr><td>PIB anual (an/an SA)</td><td>T4 2026</td><td>15 dec 2026</td><td>Ansamblu Semnal</td><td><strong>2.43%</strong></td><td>0.09% – 4.76%</td></tr></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>Indicator</th><th>Perioadă țintă</th><th>Calculat la</th><th>Model</th><th>Estimare</th><th>Interval 80%</th></tr></thead><tbody><tr><td><span class="ind-tag tag-cpi">Inflație lunară (m/m)</span></td><td>decembrie 2026</td><td>15 dec 2026</td><td>Ridge 5 componente</td><td><strong>0.41%</strong></td><td>-0.02% – 0.84%</td></tr><tr><td><span class="ind-tag tag-cpi">Inflație anuală (an/an)</span></td><td>decembrie 2026</td><td>15 dec 2026</td><td>Ridge 5 componente</td><td><strong>6.94%</strong></td><td>6.43% – 7.46%</td></tr><tr><td><span class="ind-tag tag-gdp">PIB trimestrial (t/t SA)</span></td><td>T4 2026</td><td>15 dec 2026</td><td>Ansamblu Semnal</td><td><strong>0.39%</strong></td><td>-0.82% – 1.61%</td></tr><tr><td><span class="ind-tag tag-gdp">PIB anual (an/an SA)</span></td><td>T4 2026</td><td>15 dec 2026</td><td>Ansamblu Semnal</td><td><strong>2.43%</strong></td><td>0.09% – 4.76%</td></tr></tbody></table></div>
     </section>
 
     <section id="method">
@@ -786,6 +1000,50 @@
         });
         svg.addEventListener('mouseleave', hide);
       });
+
+      var barFills = document.querySelectorAll('.div-fill[data-target-w]');
+      function fillAll() {
+        barFills.forEach(function (el) {
+          el.style.width = el.getAttribute('data-target-w');
+        });
+      }
+      if ('IntersectionObserver' in window) {
+        var obs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (e) {
+            if (e.isIntersecting) {
+              e.target.querySelectorAll('.div-fill[data-target-w]').forEach(function (el) {
+                el.style.width = el.getAttribute('data-target-w');
+              });
+              obs.unobserve(e.target);
+            }
+          });
+        }, { threshold: 0.15 });
+        document.querySelectorAll('.div-list').forEach(function (list) { obs.observe(list); });
+      } else {
+        fillAll();
+      }
+
+      var filterWrap = document.getElementById('gdp-filters');
+      var gdpTable = document.getElementById('gdp-acc-table');
+      if (filterWrap && gdpTable) {
+        filterWrap.querySelectorAll('.pill-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            filterWrap.querySelectorAll('.pill-btn').forEach(function (b) {
+              b.classList.remove('active');
+            });
+            btn.classList.add('active');
+            var mode = btn.getAttribute('data-filter');
+            gdpTable.querySelectorAll('tbody tr').forEach(function (tr) {
+              var m = tr.getAttribute('data-model');
+              var h = tr.getAttribute('data-horizon');
+              var visible = mode === 'all'
+                || (mode === 'ensemble' && m === 'gdp_ensemble')
+                || (mode === 't7' && h === '7');
+              tr.style.display = visible ? '' : 'none';
+            });
+          });
+        });
+      }
     })();
   </script>
 </body>

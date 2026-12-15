@@ -141,6 +141,7 @@ def _svg_line_chart(
     hi80: list[float],
     *,
     unit: str = "%",
+    accent: str = "#0f766e",
     width: int = 640,
     height: int = 250,
 ) -> str:
@@ -195,9 +196,15 @@ def _svg_line_chart(
     if upper_pts and lower_pts:
         band_poly = (
             f'<polygon points="{" ".join(upper_pts + lower_pts)}" '
-            'fill="#0f766e" fill-opacity="0.14"/>'
+            f'fill="{accent}" fill-opacity="0.11"/>'
         )
 
+    base_y = pad_t + ch
+    area_pts = (
+        f"{x_pos(0):.1f},{base_y:.1f} "
+        + " ".join(f"{x_pos(i):.1f},{y_pos(forecast[i]):.1f}" for i in range(n))
+        + f" {x_pos(n - 1):.1f},{base_y:.1f}"
+    )
     fcst_pts = " ".join(f"{x_pos(i):.1f},{y_pos(forecast[i]):.1f}" for i in range(n))
     act_pts = " ".join(
         f"{x_pos(i):.1f},{y_pos(actual[i]):.1f}"
@@ -210,9 +217,12 @@ def _svg_line_chart(
         for i in range(n)
         if actual[i] is not None and np.isfinite(actual[i])
     )
+    lx, ly = x_pos(n - 1), y_pos(forecast[-1])
     live_dot = (
-        f'<circle cx="{x_pos(n - 1):.1f}" cy="{y_pos(forecast[-1]):.1f}" r="5.2" '
-        'fill="#0f766e" stroke="#ffffff" stroke-width="2"/>'
+        f'<circle class="live-halo" cx="{lx:.1f}" cy="{ly:.1f}" r="9" '
+        f'fill="{accent}" fill-opacity="0.26"/>'
+        f'<circle cx="{lx:.1f}" cy="{ly:.1f}" r="5.2" '
+        f'fill="{accent}" stroke="#ffffff" stroke-width="2"/>'
     )
 
     step = max(1, (n - 1) // 4)
@@ -251,19 +261,27 @@ def _svg_line_chart(
         for i in range(n)
     ]
 
+    grad_id = f"grad-{html.escape(chart_id)}"
     return (
         f'<div class="chart-wrap" data-chart-wrap="{html.escape(chart_id)}">'
         f'<svg viewBox="0 0 {width} {height}" class="chart-svg" role="img">'
+        "<defs>"
+        f'<linearGradient id="{grad_id}" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0%" stop-color="{accent}" stop-opacity="0.18"/>'
+        f'<stop offset="100%" stop-color="{accent}" stop-opacity="0.0"/>'
+        "</linearGradient>"
+        "</defs>"
         + "".join(grid_parts)
+        + f'<polygon points="{area_pts}" fill="url(#{grad_id})"/>'
         + band_poly
-        + f'<polyline fill="none" stroke="#0f766e" stroke-width="2.4" points="{fcst_pts}"/>'
+        + f'<polyline fill="none" stroke="{accent}" stroke-width="2.6" points="{fcst_pts}"/>'
         + f'<polyline fill="none" stroke="#0b192c" stroke-width="2" '
         f'stroke-dasharray="4,3" points="{act_pts}"/>'
         + act_dots
         + live_dot
         + f'<line class="hover-line" x1="0" y1="{pad_t}" x2="0" y2="{pad_t + ch}" '
-        'stroke="#0f766e" stroke-width="1" stroke-dasharray="3,2" visibility="hidden"/>'
-        + '<circle class="hover-dot" cx="0" cy="0" r="5" fill="#0f766e" '
+        f'stroke="{accent}" stroke-width="1.2" stroke-dasharray="3,2" visibility="hidden"/>'
+        + f'<circle class="hover-dot" cx="0" cy="0" r="5" fill="{accent}" '
         'stroke="#ffffff" stroke-width="2" visibility="hidden"/>'
         + x_labels
         + hit_rects
@@ -303,11 +321,11 @@ def _html_div_rows(
             "</div>"
             '<div class="div-track">'
             '<div class="div-half left">'
-            f'<div class="div-fill neg" style="width:{left_w}"></div>'
+            f'<div class="div-fill neg" data-target-w="{left_w}" style="width:0%"></div>'
             "</div>"
             '<div class="div-zero"></div>'
             '<div class="div-half right">'
-            f'<div class="div-fill pos" style="width:{right_w}"></div>'
+            f'<div class="div-fill pos" data-target-w="{right_w}" style="width:0%"></div>'
             "</div></div></div>"
         )
     return '<div class="div-list">' + "".join(rows) + "</div>"
@@ -324,19 +342,21 @@ def _render_social_card_svg(
     move_txt: str,
     detail_rows: list[tuple[str, str, float]],
     footer: str,
+    accent: str = "#2dd4bf",
 ) -> str:
-    """Render a 1200x630 LinkedIn-ready SVG card with crisp spacing and inline bars."""
+    """Render a 1200x630 LinkedIn-ready SVG card with gradient canvas and inline bars."""
     max_abs = max([0.05] + [abs(v) for _, _, v in detail_rows[:5]])
     rows_svg = ""
     for i, (k, v, mag) in enumerate(detail_rows[:5]):
-        y = 338 + i * 44
+        y = 342 + i * 44
         bar_w = min(210.0, (abs(mag) / max_abs) * 210.0)
-        bar_fill = "#f87171" if mag > 0 else "#2dd4bf"
+        bar_fill = "#fb7185" if mag > 0 else "#2dd4bf"
         rows_svg += (
-            f'<rect x="64" y="{y - 25}" width="1072" height="36" rx="7" fill="#172542"/>'
-            f'<text x="84" y="{y}" font-family="Inter, system-ui, sans-serif" '
+            f'<rect x="64" y="{y - 25}" width="1072" height="36" rx="8" '
+            'fill="#16294a" fill-opacity="0.9"/>'
+            f'<text x="84" y="{y}" font-family="Plus Jakarta Sans, Inter, sans-serif" '
             f'font-size="19" fill="#e2e8f0">{html.escape(k)}</text>'
-            f'<rect x="620" y="{y - 14}" width="210" height="8" rx="4" fill="#0b192c"/>'
+            f'<rect x="620" y="{y - 14}" width="210" height="8" rx="4" fill="#091529"/>'
             f'<rect x="620" y="{y - 14}" width="{max(4.0, bar_w):.1f}" height="8" rx="4" '
             f'fill="{bar_fill}"/>'
             f'<text x="1116" y="{y}" text-anchor="end" '
@@ -347,32 +367,40 @@ def _render_social_card_svg(
     lines = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"',
         '     viewBox="0 0 1200 630">',
-        '  <rect width="1200" height="630" fill="#0b192c"/>',
+        "  <defs>",
+        '    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">',
+        '      <stop offset="0%" stop-color="#071324"/>',
+        '      <stop offset="100%" stop-color="#102544"/>',
+        "    </linearGradient>",
+        "  </defs>",
+        '  <rect width="1200" height="630" fill="url(#bgGrad)"/>',
+        f'  <circle cx="1060" cy="110" r="190" fill="{accent}" fill-opacity="0.10"/>',
         '  <rect x="34" y="34" width="1132" height="562" rx="18"',
-        '        fill="#10203a" stroke="#1e355b" stroke-width="2"/>',
-        '  <text x="64" y="84" font-family="Inter, system-ui, sans-serif"',
-        '        font-size="18" font-weight="700" fill="#2dd4bf"',
+        '        fill="#0d1d36" fill-opacity="0.86" stroke="#223b66" stroke-width="1.5"/>',
+        f'  <rect x="34" y="34" width="1132" height="6" rx="3" fill="{accent}"/>',
+        '  <text x="64" y="84" font-family="Plus Jakarta Sans, Inter, sans-serif"',
+        f'        font-size="18" font-weight="800" fill="{accent}"',
         f'        letter-spacing="1.6">SEMNAL • {html.escape(tag)}</text>',
-        '  <text x="64" y="130" font-family="Inter, system-ui, sans-serif"',
+        '  <text x="64" y="130" font-family="Plus Jakarta Sans, Inter, sans-serif"',
         f'        font-size="32" font-weight="700" fill="#f8fafc">'
         f"{html.escape(headline)}</text>",
-        '  <text x="64" y="230" font-family="Inter, system-ui, sans-serif"',
+        '  <text x="64" y="230" font-family="Plus Jakarta Sans, Inter, sans-serif"',
         f'        font-size="78" font-weight="800" fill="#ffffff">'
         f"{html.escape(main_val)}</text>",
-        '  <text x="64" y="264" font-family="Inter, system-ui, sans-serif"',
+        '  <text x="64" y="264" font-family="Plus Jakarta Sans, Inter, sans-serif"',
         f'        font-size="19" font-weight="600" fill="#94a3b8">'
         f"{html.escape(main_unit)}</text>",
         '  <line x1="420" y1="164" x2="420" y2="276" stroke="#243b61" stroke-width="2"/>',
-        '  <text x="452" y="190" font-family="Inter, system-ui, sans-serif"',
+        '  <text x="452" y="190" font-family="Plus Jakarta Sans, Inter, sans-serif"',
         f'        font-size="22" font-weight="600" fill="#e2e8f0">'
         f"{html.escape(sub_val)}</text>",
-        '  <text x="452" y="228" font-family="Inter, system-ui, sans-serif"',
-        f'        font-size="21" font-weight="600" fill="#2dd4bf">'
+        '  <text x="452" y="228" font-family="Plus Jakarta Sans, Inter, sans-serif"',
+        f'        font-size="21" font-weight="700" fill="{accent}">'
         f"{html.escape(interval_txt)}</text>",
-        '  <text x="452" y="264" font-family="Inter, system-ui, sans-serif"',
+        '  <text x="452" y="264" font-family="Plus Jakarta Sans, Inter, sans-serif"',
         f'        font-size="19" fill="#cbd5e1">{html.escape(move_txt)}</text>',
         f"  {rows_svg}",
-        '  <text x="64" y="572" font-family="Inter, system-ui, sans-serif"',
+        '  <text x="64" y="574" font-family="Plus Jakarta Sans, Inter, sans-serif"',
         f'        font-size="17" fill="#64748b">{html.escape(footer)}</text>',
         "</svg>",
     ]
@@ -403,16 +431,20 @@ def _df_html_table(
     rows_html: list[list[str]],
     *,
     highlight_rows: set[int] | None = None,
+    row_attrs: list[str] | None = None,
+    table_id: str = "",
 ) -> str:
     ths = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
     trs: list[str] = []
     hi = highlight_rows or set()
     for idx, cells in enumerate(rows_html):
         cls = ' class="row-hi"' if idx in hi else ""
+        extra = f" {row_attrs[idx]}" if row_attrs and idx < len(row_attrs) else ""
         tds = "".join(f"<td>{c}</td>" for c in cells)
-        trs.append(f"<tr{cls}>{tds}</tr>")
+        trs.append(f"<tr{cls}{extra}>{tds}</tr>")
+    id_attr = f' id="{html.escape(table_id)}"' if table_id else ""
     return (
-        f'<div class="table-wrap"><table><thead><tr>{ths}</tr></thead>'
+        f'<div class="table-wrap"><table{id_attr}><thead><tr>{ths}</tr></thead>'
         f"<tbody>{''.join(trs)}</tbody></table></div>"
     )
 
@@ -533,6 +565,7 @@ def build_site(
         [float(x) for x in cpi_t7["forecast"]] + [cpi_curr.cpi_yoy],
         [float(x) for x in cpi_t7["lower_80"]] + [lo_y],
         [float(x) for x in cpi_t7["upper_80"]] + [hi_y],
+        accent="#d97706",
     )
 
     gdp_t7 = gdp_bt[
@@ -552,6 +585,7 @@ def build_site(
         [float(x) for x in gdp_t7["forecast"]] + [gdp_fcst.qoq_sa],
         [float(x) for x in gdp_t7["lower_80"]] + [lo_gq],
         [float(x) for x in gdp_t7["upper_80"]] + [hi_gq],
+        accent="#2563eb",
     )
 
     cpi_contrib_html = _html_div_rows(
@@ -629,6 +663,7 @@ def build_site(
                 for _, r in cpi_comp_df.iterrows()
             ],
             footer="semnal.github.io • BNR, INS, Eurostat, CE, FAO, FRED • CC-BY 4.0",
+            accent="#f59e0b",
         ),
         encoding="utf-8",
     )
@@ -672,6 +707,7 @@ def build_site(
                 ),
             ],
             footer="semnal • Evaluat pe semnal INS și revizuit • CC-BY 4.0",
+            accent="#38bdf8",
         ),
         encoding="utf-8",
     )
@@ -712,9 +748,14 @@ def build_site(
     ].reset_index(drop=True)
     gdp_rows: list[list[str]] = []
     gdp_hi: set[int] = set()
+    gdp_attrs: list[str] = []
     for idx, r in gdp_sub.iterrows():
         if r["model"] == "gdp_ensemble":
             gdp_hi.add(int(idx))
+        gdp_attrs.append(
+            f'data-model="{html.escape(str(r["model"]))}" '
+            f'data-horizon="{int(r["horizon_days"])}"'
+        )
         gdp_rows.append(
             [
                 html.escape(_TARGET_RO.get(r["target_id"], str(r["target_id"]))),
@@ -746,6 +787,8 @@ def build_site(
         ],
         gdp_rows,
         highlight_rows=gdp_hi,
+        row_attrs=gdp_attrs,
+        table_id="gdp-acc-table",
     )
 
     now_rows: list[list[str]] = []
@@ -762,9 +805,11 @@ def build_site(
             )
             lo_s = f"{float(r['lower_80']):.2f}%" if pd.notna(r["lower_80"]) else "-"
             hi_s = f"{float(r['upper_80']):.2f}%" if pd.notna(r["upper_80"]) else "-"
+            tag_cls = "tag-gdp" if "gdp" in tid else "tag-cpi"
+            tag_lbl = html.escape(_TARGET_RO.get(tid, tid))
             now_rows.append(
                 [
-                    html.escape(_TARGET_RO.get(tid, tid)),
+                    f'<span class="ind-tag {tag_cls}">{tag_lbl}</span>',
                     html.escape(p_fmt),
                     html.escape(_fmt_date_ro(r["made_at"])),
                     html.escape(_MODEL_RO.get(str(r["model"]), str(r["model"]))),
@@ -805,117 +850,231 @@ def build_site(
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Semnal — Nowcasting macroeconomic pentru România (IPC &amp; PIB)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap"
+    rel="stylesheet"/>
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&amp;display=swap"
+    rel="stylesheet"/>
   <style>
     :root {{
-      --bg: #f6f4ef;
+      --bg: #f4f1ea;
       --surface: #ffffff;
-      --surface-alt: #faf9f6;
-      --navy: #0b192c;
-      --navy-soft: #142847;
-      --ink: #111827;
-      --muted: #4b5563;
-      --subtle: #6b7280;
-      --border: #e5e1d8;
+      --surface-alt: #f9f7f2;
+      --navy: #071324;
+      --navy-soft: #102544;
+      --ink: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --border: #e3ded4;
       --teal: #0f766e;
       --teal-soft: #e6f6f4;
-      --coral: #b91c1c;
-      --coral-soft: #fef2f2;
+      --amber: #d97706;
       --amber-soft: #fef3c7;
+      --cobalt: #2563eb;
+      --cobalt-soft: #eff6ff;
+      --coral: #e11d48;
+      --coral-soft: #fff1f2;
     }}
     * {{ box-sizing: border-box; }}
     html {{ scroll-behavior: smooth; }}
     body {{
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
-      background: var(--bg);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background:
+        radial-gradient(900px 420px at 10% 0%, rgba(217, 119, 6, 0.045), transparent 60%),
+        radial-gradient(900px 420px at 90% 8%, rgba(37, 99, 235, 0.055), transparent 60%),
+        var(--bg);
       color: var(--ink);
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
+    }}
+    @keyframes pulseRing {{
+      0% {{ transform: scale(0.95); opacity: 0.7; }}
+      70% {{ transform: scale(1.6); opacity: 0; }}
+      100% {{ transform: scale(1.6); opacity: 0; }}
+    }}
+    @keyframes riseIn {{
+      from {{ opacity: 0; transform: translateY(14px); }}
+      to {{ opacity: 1; transform: translateY(0); }}
+    }}
+    .live-halo {{
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
     }}
     .wrap {{ max-width: 1200px; margin: 0 auto; padding: 0 22px; }}
     .topbar {{
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(11, 25, 44, 0.96);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid #1e355b;
+      background: rgba(7, 19, 36, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
     }}
     .topbar-inner {{
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      min-height: 54px;
+      min-height: 56px;
     }}
     .brand {{
       color: #ffffff;
       font-weight: 800;
-      font-size: 16px;
-      letter-spacing: -0.01em;
+      font-size: 16.5px;
+      letter-spacing: -0.02em;
       text-decoration: none;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }}
     .brand-dot {{
-      width: 9px;
-      height: 9px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
       background: #2dd4bf;
-      box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.25);
+      position: relative;
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.75);
+    }}
+    .brand-dot::after {{
+      content: "";
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      border: 2px solid #2dd4bf;
+      animation: pulseRing 2.2s ease-out infinite;
     }}
     .nav-links {{
       display: flex;
       flex-wrap: wrap;
-      gap: 18px;
+      gap: 6px;
     }}
     .nav-links a {{
       color: #cbd5e1;
       text-decoration: none;
       font-size: 13.5px;
-      font-weight: 500;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      transition: background 0.18s ease, color 0.18s ease;
     }}
-    .nav-links a:hover {{ color: #ffffff; }}
+    .nav-links a:hover {{
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.09);
+    }}
     header.hero {{
-      background: var(--navy);
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(620px 320px at 86% 20%, rgba(37, 99, 235, 0.25), transparent 70%),
+        radial-gradient(520px 260px at 14% 85%, rgba(217, 119, 6, 0.16), transparent 70%),
+        linear-gradient(135deg, #06101f 0%, #0d213f 56%, #122d4e 100%);
       color: #f8fafc;
-      padding: 34px 0 36px;
+      padding: 40px 0 42px;
       border-bottom: 1px solid #1e355b;
     }}
+    header.hero::before {{
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+      pointer-events: none;
+    }}
+    header.hero .wrap {{ position: relative; z-index: 1; }}
+    .hero-eyebrow {{
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #5eead4;
+      margin-bottom: 10px;
+    }}
     header.hero h1 {{
-      margin: 0 0 8px;
-      font-size: clamp(24px, 3vw, 34px);
+      margin: 0 0 10px;
+      font-size: clamp(26px, 3.2vw, 38px);
       font-weight: 800;
-      letter-spacing: -0.025em;
-      line-height: 1.18;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
     }}
     header.hero p {{
       margin: 0;
       color: #cbd5e1;
-      max-width: 780px;
-      font-size: 15.5px;
+      max-width: 760px;
+      font-size: 16px;
     }}
     .meta-bar {{
-      margin-top: 18px;
+      margin-top: 20px;
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
       font-size: 13px;
-      color: #cbd5e1;
+      color: #e2e8f0;
       align-items: center;
     }}
     .meta-chip {{
-      background: var(--navy-soft);
-      border: 1px solid #243b61;
-      padding: 5px 12px;
+      background: rgba(16, 37, 68, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      padding: 6px 13px;
       border-radius: 999px;
+      backdrop-filter: blur(6px);
     }}
     .meta-chip.live {{
-      background: rgba(45, 212, 191, 0.14);
-      border-color: rgba(45, 212, 191, 0.4);
+      background: rgba(45, 212, 191, 0.16);
+      border-color: rgba(45, 212, 191, 0.45);
       color: #5eead4;
-      font-weight: 600;
+      font-weight: 700;
+    }}
+    .brief-strip {{
+      margin: -16px auto 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--teal);
+      border-radius: 14px;
+      padding: 16px 20px;
+      box-shadow: 0 10px 26px rgba(7, 19, 36, 0.06);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 5;
+      animation: riseIn 0.45s ease both;
+    }}
+    .brief-title {{
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--teal);
+      margin-bottom: 3px;
+    }}
+    .brief-text {{
+      margin: 0;
+      font-size: 15px;
+      color: var(--ink);
+      font-weight: 500;
+    }}
+    .hl-amber {{
+      background: var(--amber-soft);
+      color: #92400e;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 700;
+    }}
+    .hl-cobalt {{
+      background: var(--cobalt-soft);
+      color: #1e40af;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-weight: 700;
     }}
     main {{ padding: 28px 0 64px; }}
     section {{ margin-bottom: 44px; }}
@@ -951,14 +1110,33 @@ def build_site(
       gap: 18px;
     }}
     .card {{
+      position: relative;
+      overflow: hidden;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 24px;
-      box-shadow: 0 2px 6px rgba(17, 24, 39, 0.035);
+      box-shadow: 0 3px 12px rgba(7, 19, 36, 0.04);
       display: flex;
       flex-direction: column;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+      animation: riseIn 0.55s ease both;
     }}
+    .card:hover {{
+      transform: translateY(-3px);
+      box-shadow: 0 14px 30px rgba(7, 19, 36, 0.08);
+      border-color: #d2ccc0;
+    }}
+    .card-ipc::before, .card-gdp::before {{
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+    }}
+    .card-ipc::before {{ background: linear-gradient(90deg, #d97706, #e11d48); }}
+    .card-gdp::before {{ background: linear-gradient(90deg, #2563eb, #0d9488); }}
     .card-top {{
       display: flex;
       justify-content: space-between;
@@ -968,11 +1146,16 @@ def build_site(
     }}
     .kicker {{
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.07em;
       color: var(--teal);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }}
+    .card-ipc .kicker {{ color: var(--amber); }}
+    .card-gdp .kicker {{ color: var(--cobalt); }}
     .model-tag {{
       font-size: 12px;
       font-weight: 600;
@@ -1108,22 +1291,27 @@ def build_site(
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 7px 13px;
+      padding: 8px 14px;
       font-size: 13px;
       font-weight: 600;
-      border-radius: 8px;
+      border-radius: 9px;
       border: 1px solid var(--border);
       color: var(--ink);
       text-decoration: none;
       background: var(--surface-alt);
+      transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
     }}
-    .btn:hover {{ background: #eeeae1; }}
+    .btn:hover {{ background: #eeeae1; transform: translateY(-1px); }}
     .btn-primary {{
       background: var(--navy);
       color: #ffffff;
       border-color: var(--navy);
+      box-shadow: 0 3px 10px rgba(7, 19, 36, 0.15);
     }}
-    .btn-primary:hover {{ background: var(--navy-soft); }}
+    .btn-primary:hover {{
+      background: var(--navy-soft);
+      box-shadow: 0 6px 14px rgba(7, 19, 36, 0.22);
+    }}
     .card-title {{
       margin: 0 0 4px;
       font-size: 16.5px;
@@ -1153,7 +1341,7 @@ def build_site(
       color: var(--subtle);
     }}
     .div-val {{
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 13px;
       font-weight: 700;
       white-space: nowrap;
@@ -1165,8 +1353,8 @@ def build_site(
     .div-track {{
       display: flex;
       align-items: center;
-      height: 10px;
-      background: #f1eee7;
+      height: 11px;
+      background: #efece4;
       border-radius: 999px;
       overflow: hidden;
     }}
@@ -1178,10 +1366,51 @@ def build_site(
     }}
     .div-half.left {{ justify-content: flex-end; }}
     .div-half.right {{ justify-content: flex-start; }}
-    .div-zero {{ width: 2px; height: 100%; background: #9ca3af; flex-shrink: 0; }}
-    .div-fill {{ height: 100%; border-radius: 999px; }}
-    .div-fill.pos {{ background: var(--coral); opacity: 0.86; }}
-    .div-fill.neg {{ background: var(--teal); opacity: 0.88; }}
+    .div-zero {{ width: 2px; height: 100%; background: #94a3b8; flex-shrink: 0; }}
+    .div-fill {{
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }}
+    .div-fill.pos {{ background: linear-gradient(90deg, #f43f5e, #be123c); }}
+    .div-fill.neg {{ background: linear-gradient(90deg, #0d9488, #14b8a6); }}
+    .ind-tag {{
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }}
+    .tag-cpi {{ background: var(--amber-soft); color: #92400e; }}
+    .tag-gdp {{ background: var(--cobalt-soft); color: #1e40af; }}
+    .filter-row {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 26px 0 10px;
+    }}
+    .filter-row .subhead {{ margin: 0; }}
+    .pills {{ display: flex; flex-wrap: wrap; gap: 6px; }}
+    .pill-btn {{
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }}
+    .pill-btn:hover {{ background: var(--surface-alt); color: var(--ink); }}
+    .pill-btn.active {{
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }}
     .card-foot-note {{
       margin-top: auto;
       padding-top: 14px;
@@ -1298,11 +1527,12 @@ def build_site(
 
   <header class="hero" id="top">
     <div class="wrap">
+      <div class="hero-eyebrow">Inteligență macroeconomică deschisă · România</div>
       <h1>Semnal — Nowcasting macroeconomic pentru România</h1>
       <p>Estimări în timp real pentru inflație (IPC) și creșterea economiei (PIB) înainte de
       comunicatele oficiale INS, construite cu date point-in-time fără bias retroactiv.</p>
       <div class="meta-bar">
-        <span class="meta-chip live">Actualizat la {_fmt_date_ro(origin)}</span>
+        <span class="meta-chip live">LIVE · Actualizat la {_fmt_date_ro(origin)}</span>
         <span class="meta-chip">{n_series} serii verificate · {n_obs:,} observații</span>
         <span class="meta-chip">Ultimul IPC INS ({cpi_last_ro}): {last_cpi_yoy:.2f}% an/an</span>
         <span class="meta-chip">Ultimul PIB INS ({gdp_last_ro}): {last_gdp_qoq:+.2f}% t/t</span>
@@ -1311,13 +1541,27 @@ def build_site(
   </header>
 
   <main class="wrap">
+    <div class="brief-strip">
+      <div>
+        <div class="brief-title">Pe scurt azi ({_fmt_date_ro(origin)})</div>
+        <p class="brief-text">
+          Pentru <strong>{html.escape(cpi_period_ro)}</strong>, Semnal indică o inflație de
+          <span class="hl-amber">{cpi_curr.cpi_yoy:.2f}% an/an</span>
+          ({cpi_vs_ins:+.2f} pp vs. INS {cpi_last_ro}), iar pentru
+          <strong>{html.escape(gdp_period_ro)}</strong> o creștere PIB de
+          <span class="hl-cobalt">{gdp_fcst.qoq_sa:+.2f}% t/t</span>
+          ({gdp_fcst.yoy_sa:+.2f}% an/an).
+        </p>
+      </div>
+    </div>
+
     <section id="live">
       <div class="section-head">
         <h2>Estimări live înaintea comunicatelor INS</h2>
         <p class="section-sub">Fiecare estimare include banda de incertitudine empirică 80%.</p>
       </div>
       <div class="grid-2">
-        <article class="card">
+        <article class="card card-ipc">
           <div class="card-top">
             <span class="kicker">Inflație IPC · {html.escape(cpi_period_ro)}</span>
             <span class="model-tag">Ridge 5 componente</span>
@@ -1347,9 +1591,13 @@ def build_site(
             </div>
           </div>
           <div class="chart-legend">
-            <span class="leg-item"><span class="sw-line"></span>Estimare Semnal (T-7)</span>
+            <span class="leg-item">
+              <span class="sw-line" style="background:#d97706;"></span>Estimare Semnal (T-7)
+            </span>
             <span class="leg-item"><span class="sw-dash"></span>Realizat INS</span>
-            <span class="leg-item"><span class="sw-band"></span>Interval 80%</span>
+            <span class="leg-item">
+              <span class="sw-band" style="background:rgba(217,119,6,0.2);"></span>Interval 80%
+            </span>
           </div>
           {svg_cpi_chart}
           <div class="chart-hint">Mișcă cursorul (sau atinge graficul) pentru valorile lunare.</div>
@@ -1361,7 +1609,7 @@ def build_site(
           </div>
         </article>
 
-        <article class="card">
+        <article class="card card-gdp">
           <div class="card-top">
             <span class="kicker">Creștere PIB · {html.escape(gdp_period_ro)}</span>
             <span class="model-tag">Ansamblu 3 modele</span>
@@ -1393,9 +1641,13 @@ def build_site(
             </div>
           </div>
           <div class="chart-legend">
-            <span class="leg-item"><span class="sw-line"></span>Ansamblu Semnal (T-7)</span>
+            <span class="leg-item">
+              <span class="sw-line" style="background:#2563eb;"></span>Ansamblu Semnal (T-7)
+            </span>
             <span class="leg-item"><span class="sw-dash"></span>Semnal INS</span>
-            <span class="leg-item"><span class="sw-band"></span>Interval 80%</span>
+            <span class="leg-item">
+              <span class="sw-band" style="background:rgba(37,99,235,0.18);"></span>Interval 80%
+            </span>
           </div>
           {svg_gdp_chart}
           <div class="chart-hint">
@@ -1472,7 +1724,14 @@ def build_site(
       </div>
       <h3 class="subhead">Inflație IPC — model pe 5 componente + calendar fiscal</h3>
       {inf_html_tbl}
-      <h3 class="subhead">PIB — Bridge, Almon MIDAS, DFM Kalman și Ansamblu</h3>
+      <div class="filter-row">
+        <h3 class="subhead">PIB — Bridge, Almon MIDAS, DFM Kalman și Ansamblu</h3>
+        <div class="pills" id="gdp-filters">
+          <button type="button" class="pill-btn active" data-filter="all">Toate</button>
+          <button type="button" class="pill-btn" data-filter="ensemble">Doar Ansamblu</button>
+          <button type="button" class="pill-btn" data-filter="t7">Doar T-7 zile</button>
+        </div>
+      </div>
       {gdp_html_tbl}
     </section>
 
@@ -1587,6 +1846,50 @@ def build_site(
         }});
         svg.addEventListener('mouseleave', hide);
       }});
+
+      var barFills = document.querySelectorAll('.div-fill[data-target-w]');
+      function fillAll() {{
+        barFills.forEach(function (el) {{
+          el.style.width = el.getAttribute('data-target-w');
+        }});
+      }}
+      if ('IntersectionObserver' in window) {{
+        var obs = new IntersectionObserver(function (entries) {{
+          entries.forEach(function (e) {{
+            if (e.isIntersecting) {{
+              e.target.querySelectorAll('.div-fill[data-target-w]').forEach(function (el) {{
+                el.style.width = el.getAttribute('data-target-w');
+              }});
+              obs.unobserve(e.target);
+            }}
+          }});
+        }}, {{ threshold: 0.15 }});
+        document.querySelectorAll('.div-list').forEach(function (list) {{ obs.observe(list); }});
+      }} else {{
+        fillAll();
+      }}
+
+      var filterWrap = document.getElementById('gdp-filters');
+      var gdpTable = document.getElementById('gdp-acc-table');
+      if (filterWrap && gdpTable) {{
+        filterWrap.querySelectorAll('.pill-btn').forEach(function (btn) {{
+          btn.addEventListener('click', function () {{
+            filterWrap.querySelectorAll('.pill-btn').forEach(function (b) {{
+              b.classList.remove('active');
+            }});
+            btn.classList.add('active');
+            var mode = btn.getAttribute('data-filter');
+            gdpTable.querySelectorAll('tbody tr').forEach(function (tr) {{
+              var m = tr.getAttribute('data-model');
+              var h = tr.getAttribute('data-horizon');
+              var visible = mode === 'all'
+                || (mode === 'ensemble' && m === 'gdp_ensemble')
+                || (mode === 't7' && h === '7');
+              tr.style.display = visible ? '' : 'none';
+            }});
+          }});
+        }});
+      }}
     }})();
   </script>
 </body>

@@ -1,25 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"
      viewBox="0 0 1200 630">
-  <rect width="1200" height="630" fill="#0b192c"/>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#071324"/>
+      <stop offset="100%" stop-color="#102544"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bgGrad)"/>
+  <circle cx="1060" cy="110" r="190" fill="#f59e0b" fill-opacity="0.10"/>
   <rect x="34" y="34" width="1132" height="562" rx="18"
-        fill="#10203a" stroke="#1e355b" stroke-width="2"/>
-  <text x="64" y="84" font-family="Inter, system-ui, sans-serif"
-        font-size="18" font-weight="700" fill="#2dd4bf"
+        fill="#0d1d36" fill-opacity="0.86" stroke="#223b66" stroke-width="1.5"/>
+  <rect x="34" y="34" width="1132" height="6" rx="3" fill="#f59e0b"/>
+  <text x="64" y="84" font-family="Plus Jakarta Sans, Inter, sans-serif"
+        font-size="18" font-weight="800" fill="#f59e0b"
         letter-spacing="1.6">SEMNAL • NOWCAST INFLAȚIE • DECEMBRIE 2026</text>
-  <text x="64" y="130" font-family="Inter, system-ui, sans-serif"
+  <text x="64" y="130" font-family="Plus Jakarta Sans, Inter, sans-serif"
         font-size="32" font-weight="700" fill="#f8fafc">Estimare IPC anual (calculată la 15 dec 2026)</text>
-  <text x="64" y="230" font-family="Inter, system-ui, sans-serif"
+  <text x="64" y="230" font-family="Plus Jakarta Sans, Inter, sans-serif"
         font-size="78" font-weight="800" fill="#ffffff">6.94%</text>
-  <text x="64" y="264" font-family="Inter, system-ui, sans-serif"
+  <text x="64" y="264" font-family="Plus Jakarta Sans, Inter, sans-serif"
         font-size="19" font-weight="600" fill="#94a3b8">ritm anual (an/an)</text>
   <line x1="420" y1="164" x2="420" y2="276" stroke="#243b61" stroke-width="2"/>
-  <text x="452" y="190" font-family="Inter, system-ui, sans-serif"
+  <text x="452" y="190" font-family="Plus Jakarta Sans, Inter, sans-serif"
         font-size="22" font-weight="600" fill="#e2e8f0">Ritm lunar: +0.41% | Ultimul INS (nov &#x27;26): 6.74%</text>
-  <text x="452" y="228" font-family="Inter, system-ui, sans-serif"
-        font-size="21" font-weight="600" fill="#2dd4bf">Interval plauzibil 80%: 6.43% – 7.46%</text>
-  <text x="452" y="264" font-family="Inter, system-ui, sans-serif"
+  <text x="452" y="228" font-family="Plus Jakarta Sans, Inter, sans-serif"
+        font-size="21" font-weight="700" fill="#f59e0b">Interval plauzibil 80%: 6.43% – 7.46%</text>
+  <text x="452" y="264" font-family="Plus Jakarta Sans, Inter, sans-serif"
         font-size="19" fill="#cbd5e1">Schimbare pe 7 zile: -0.14 pp</text>
-  <rect x="64" y="313" width="1072" height="36" rx="7" fill="#172542"/><text x="84" y="338" font-family="Inter, system-ui, sans-serif" font-size="19" fill="#e2e8f0">Alimentare (32.5%)</text><rect x="620" y="324" width="210" height="8" rx="4" fill="#0b192c"/><rect x="620" y="324" width="210.0" height="8" rx="4" fill="#f87171"/><text x="1116" y="338" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700" fill="#f8fafc">+0.78% m/m  (+0.252 pp)</text><rect x="64" y="357" width="1072" height="36" rx="7" fill="#172542"/><text x="84" y="382" font-family="Inter, system-ui, sans-serif" font-size="19" fill="#e2e8f0">Combustibili (8.4%)</text><rect x="620" y="368" width="210" height="8" rx="4" fill="#0b192c"/><rect x="620" y="368" width="116.9" height="8" rx="4" fill="#2dd4bf"/><text x="1116" y="382" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700" fill="#f8fafc">-1.68% m/m  (-0.140 pp)</text><rect x="64" y="401" width="1072" height="36" rx="7" fill="#172542"/><text x="84" y="426" font-family="Inter, system-ui, sans-serif" font-size="19" fill="#e2e8f0">Energie (electricitate &amp; gaze) (6.5%)</text><rect x="620" y="412" width="210" height="8" rx="4" fill="#0b192c"/><rect x="620" y="412" width="41.8" height="8" rx="4" fill="#f87171"/><text x="1116" y="426" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700" fill="#f8fafc">+0.77% m/m  (+0.050 pp)</text><rect x="64" y="445" width="1072" height="36" rx="7" fill="#172542"/><text x="84" y="470" font-family="Inter, system-ui, sans-serif" font-size="19" fill="#e2e8f0">Nealimentare (fără energie/comb.) (32.0%)</text><rect x="620" y="456" width="210" height="8" rx="4" fill="#0b192c"/><rect x="620" y="456" width="119.5" height="8" rx="4" fill="#f87171"/><text x="1116" y="470" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700" fill="#f8fafc">+0.45% m/m  (+0.144 pp)</text><rect x="64" y="489" width="1072" height="36" rx="7" fill="#172542"/><text x="84" y="514" font-family="Inter, system-ui, sans-serif" font-size="19" fill="#e2e8f0">Servicii (20.6%)</text><rect x="620" y="500" width="210" height="8" rx="4" fill="#0b192c"/><rect x="620" y="500" width="88.8" height="8" rx="4" fill="#f87171"/><text x="1116" y="514" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700" fill="#f8fafc">+0.52% m/m  (+0.107 pp)</text>
-  <text x="64" y="572" font-family="Inter, system-ui, sans-serif"
+  <rect x="64" y="317" width="1072" height="36" rx="8" fill="#16294a" fill-opacity="0.9"/><text x="84" y="342" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="19" fill="#e2e8f0">Alimentare (32.5%)</text><rect x="620" y="328" width="210" height="8" rx="4" fill="#091529"/><rect x="620" y="328" width="210.0" height="8" rx="4" fill="#fb7185"/><text x="1116" y="342" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700" fill="#f8fafc">+0.78% m/m  (+0.252 pp)</text><rect x="64" y="361" width="1072" height="36" rx="8" fill="#16294a" fill-opacity="0.9"/><text x="84" y="386" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="19" fill="#e2e8f0">Combustibili (8.4%)</text><rect x="620" y="372" width="210" height="8" rx="4" fill="#091529"/><rect x="620" y="372" width="116.9" height="8" rx="4" fill="#2dd4bf"/><text x="1116" y="386" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700" fill="#f8fafc">-1.68% m/m  (-0.140 pp)</text><rect x="64" y="405" width="1072" height="36" rx="8" fill="#16294a" fill-opacity="0.9"/><text x="84" y="430" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="19" fill="#e2e8f0">Energie (electricitate &amp; gaze) (6.5%)</text><rect x="620" y="416" width="210" height="8" rx="4" fill="#091529"/><rect x="620" y="416" width="41.8" height="8" rx="4" fill="#fb7185"/><text x="1116" y="430" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700" fill="#f8fafc">+0.77% m/m  (+0.050 pp)</text><rect x="64" y="449" width="1072" height="36" rx="8" fill="#16294a" fill-opacity="0.9"/><text x="84" y="474" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="19" fill="#e2e8f0">Nealimentare (fără energie/comb.) (32.0%)</text><rect x="620" y="460" width="210" height="8" rx="4" fill="#091529"/><rect x="620" y="460" width="119.5" height="8" rx="4" fill="#fb7185"/><text x="1116" y="474" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700" fill="#f8fafc">+0.45% m/m  (+0.144 pp)</text><rect x="64" y="493" width="1072" height="36" rx="8" fill="#16294a" fill-opacity="0.9"/><text x="84" y="518" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="19" fill="#e2e8f0">Servicii (20.6%)</text><rect x="620" y="504" width="210" height="8" rx="4" fill="#091529"/><rect x="620" y="504" width="88.8" height="8" rx="4" fill="#fb7185"/><text x="1116" y="518" text-anchor="end" font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" font-weight="700" fill="#f8fafc">+0.52% m/m  (+0.107 pp)</text>
+  <text x="64" y="574" font-family="Plus Jakarta Sans, Inter, sans-serif"
         font-size="17" fill="#64748b">semnal.github.io • BNR, INS, Eurostat, CE, FAO, FRED • CC-BY 4.0</text>
 </svg>
