@@ -1,4 +1,4 @@
-# Raport Etapa 3 — Modelul de Inflație (Bottom-Up + Calendar Fiscal)
+# Modelul de Inflație — Bottom-Up + Calendar Fiscal & ANRE
 
 Generat din `data/semnal.duckdb` cu `semnal inflation --save --live`.
 Fiecare dintre cele 5 componente (`food`, `fuels`, `energy`, `nonfood_core`, `services`) este modelată separat cu Ridge pe serii `as_of(...)` / *pseudo-real-time* + șocuri ex-ante din `calendar/administrative_measures.csv`, apoi agregată cu ponderile oficiale INS.

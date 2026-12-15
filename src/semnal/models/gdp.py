@@ -31,6 +31,10 @@ GDP_MONTHLY_LEVELS: tuple[str, ...] = (
     "ins_imports_sa",
     "ro_motor_trade_sa",
 )
+GDP_PRESS_MOM_MAP: dict[str, str] = {
+    "ins_retail_trade": "ins_retail_mom_sa",
+    "ins_industrial_production": "ins_ip_mom_sa",
+}
 GDP_MONTHLY_DIFFS: tuple[str, ...] = (
     "ins_unemployment_rate",
     "ec_esi_ro",
@@ -46,9 +50,33 @@ GDP_MONTHLY_DIFFS: tuple[str, ...] = (
 GDP_QUARTERLY_IDS: tuple[str, ...] = ("ins_gdp_qoq_sa", "ins_gdp_yoy_sa", "eurostat_gdp_ea_qoq_sa")
 GDP_DAILY_IDS: tuple[str, ...] = ("bnr_eur_ron",)
 GDP_PREDICTOR_IDS: tuple[str, ...] = (
-    GDP_QUARTERLY_IDS + GDP_MONTHLY_LEVELS + GDP_MONTHLY_DIFFS + GDP_DAILY_IDS
+    GDP_QUARTERLY_IDS
+    + GDP_MONTHLY_LEVELS
+    + tuple(GDP_PRESS_MOM_MAP.values())
+    + GDP_MONTHLY_DIFFS
+    + GDP_DAILY_IDS
 )
-GDP_MODELS: tuple[str, ...] = ("bridge", "midas", "dfm", "gdp_ensemble")
+GDP_MODELS: tuple[str, ...] = ("bridge", "midas", "dfm", "gdp_equal", "gdp_ensemble")
+
+
+def _monthly_sa_series(cache: VintageCache, origin: date, sid: str) -> pd.Series:
+    """Return SA level index, splicing real `ins_press` MoM vintages when available."""
+    lvl = cache.as_of(sid, origin)
+    mom_sid = GDP_PRESS_MOM_MAP.get(sid)
+    if not mom_sid:
+        return lvl
+    mom = cache.as_of(mom_sid, origin)
+    if len(mom) < 6:
+        return lvl
+    lvl_mom = (lvl.pct_change() * 100.0).dropna() if not lvl.empty else pd.Series(dtype=float)
+    pre = lvl_mom[lvl_mom.index < mom.index.min()]
+    comb_mom = pd.concat([pre, mom]).sort_index()
+    comb_mom = comb_mom[~comb_mom.index.duplicated(keep="last")]
+    idx_lvl = (1.0 + comb_mom / 100.0).cumprod() * 100.0
+    if not comb_mom.empty:
+        anchor = comb_mom.index.min() - pd.DateOffset(months=1)
+        idx_lvl = pd.concat([pd.Series([100.0], index=[anchor]), idx_lvl]).sort_index()
+    return idx_lvl
 
 
 @dataclass(frozen=True)
@@ -123,19 +151,12 @@ def _bridge_feature_table(
         "ins_retail_trade",
         "ins_industrial_production",
         "ins_exports_sa",
-        "ins_construction",
-        "ro_motor_trade_sa",
     )
-    bridge_diffs = (
-        "ec_esi_ro",
-        "ec_services_confidence_ro",
-        "ec_construction_confidence_ro",
-        "ins_unemployment_rate",
-    )
+    bridge_diffs = ("ec_esi_ro",)
 
     feats = pd.DataFrame(index=q_idx)
     for sid in bridge_levels:
-        ser = cache.as_of(sid, origin)
+        ser = _monthly_sa_series(cache, origin, sid)
         if ser.empty:
             continue
         filled = _ar1_fill_month(ser, last_m_needed)
@@ -149,7 +170,6 @@ def _bridge_feature_table(
         filled = _ar1_fill_month(ser, last_m_needed)
         q_lvl = filled.resample("QS").mean()
         feats[f"{sid}_qdiff"] = q_lvl.diff().reindex(q_idx)
-        feats[f"{sid}_qdiff_lag1"] = feats[f"{sid}_qdiff"].shift(1)
 
     ea_gdp = cache.as_of("eurostat_gdp_ea_qoq_sa", origin)
     if not ea_gdp.empty:
@@ -242,16 +262,13 @@ def _fit_midas(
     midas_series = (
         ("ins_retail_trade", True),
         ("ins_industrial_production", True),
-        ("ins_exports_sa", True),
-        ("ro_motor_trade_sa", True),
         ("ec_esi_ro", False),
-        ("ec_services_confidence_ro", False),
         ("ins_unemployment_rate", False),
     )
 
     feats = pd.DataFrame(index=q_idx)
     for sid, is_lvl in midas_series:
-        ser = cache.as_of(sid, origin)
+        ser = _monthly_sa_series(cache, origin, sid) if is_lvl else cache.as_of(sid, origin)
         if ser.empty:
             continue
         q_months = _quarter_months(target_q)
@@ -325,7 +342,7 @@ def _build_dfm_monthly_matrix(
     m_idx = pd.date_range("2005-01-01", end_month, freq="MS")
     cols: dict[str, pd.Series] = {}
     for sid, is_lvl in DFM_PANEL_SPECS:
-        ser = cache.as_of(sid, origin)
+        ser = _monthly_sa_series(cache, origin, sid) if is_lvl else cache.as_of(sid, origin)
         if ser.empty:
             cols[sid] = pd.Series(np.nan, index=m_idx)
             continue
@@ -745,21 +762,23 @@ def run_gdp_backtest(
                 weights = {m: (inv[m] / tot if m in inv else 0.0) for m in base_models}
 
             fcst = float(sum(weights[m] * float(piv_f.loc[p_dt, m]) for m in base_models))
+            eq_fcst = float(np.mean([float(piv_f.loc[p_dt, m]) for m in base_models]))
             act = float(meta.loc[p_dt, "actual"])
-            ens_rows.append(
-                {
-                    "target_id": tid,
-                    "eval_target": eval_t,
-                    "horizon_days": int(h_days),
-                    "model": "gdp_ensemble",
-                    "origin": meta.loc[p_dt, "origin"],
-                    "release_date": meta.loc[p_dt, "release_date"],
-                    "period": p_dt,
-                    "forecast": fcst,
-                    "actual": act,
-                    "error": fcst - act,
-                }
-            )
+            for m_out, val_out in (("gdp_ensemble", fcst), ("gdp_equal", eq_fcst)):
+                ens_rows.append(
+                    {
+                        "target_id": tid,
+                        "eval_target": eval_t,
+                        "horizon_days": int(h_days),
+                        "model": m_out,
+                        "origin": meta.loc[p_dt, "origin"],
+                        "release_date": meta.loc[p_dt, "release_date"],
+                        "period": p_dt,
+                        "forecast": val_out,
+                        "actual": act,
+                        "error": val_out - act,
+                    }
+                )
 
     full = pd.concat([base_df, pd.DataFrame(ens_rows)], ignore_index=True)
     return _add_gdp_intervals(full)
@@ -877,6 +896,58 @@ def summarize_gdp_vs_benchmarks(
         )
         .reset_index(drop=True)
     )
+
+
+def summarize_gdp_subperiods(
+    gdp_preds: pd.DataFrame, bench_preds: pd.DataFrame, *, horizon_days: int = 7
+) -> pd.DataFrame:
+    """Evaluate GDP models on Full vs Ex-COVID (2016-2019, 2022-2026) vs historical mean."""
+    rows: list[dict[str, object]] = []
+    for tid in ("ins_gdp_qoq_sa", "ins_gdp_yoy_sa"):
+        b_hm = bench_preds[
+            (bench_preds["target_id"] == tid)
+            & (bench_preds["eval_target"] == "first_release")
+            & (bench_preds["horizon_days"] == horizon_days)
+            & (bench_preds["model"] == "historical_mean")
+        ][["period", "error"]].rename(columns={"error": "hm_error"})
+        for model_name in ("gdp_ensemble", "gdp_equal", "bridge", "dfm", "midas"):
+            m_sub = gdp_preds[
+                (gdp_preds["target_id"] == tid)
+                & (gdp_preds["eval_target"] == "first_release")
+                & (gdp_preds["horizon_days"] == horizon_days)
+                & (gdp_preds["model"] == model_name)
+            ].merge(b_hm, on="period", how="inner")
+            if m_sub.empty:
+                continue
+            years = pd.to_datetime(m_sub["period"]).dt.year
+            ex_cov = ~years.isin([2020, 2021])
+            for code, label, mask in (
+                ("all", "Toată perioada (2016–2026)", pd.Series(True, index=m_sub.index)),
+                ("ex_covid", "Excl. COVID (2016–2019, 2022–2026)", ex_cov),
+            ):
+                part = m_sub[mask]
+                if part.empty:
+                    continue
+                em = part["error"].to_numpy(dtype=float)
+                ehm = part["hm_error"].to_numpy(dtype=float)
+                dm_hm_p = np.nan
+                with contextlib.suppress(ValueError):
+                    _, dm_hm_p = diebold_mariano(em, ehm, h=1)
+                rows.append(
+                    {
+                        "target_id": tid,
+                        "subperiod": code,
+                        "label": label,
+                        "model": model_name,
+                        "n_obs": len(part),
+                        "rmse": rmse(em),
+                        "mae": float(np.nanmean(np.abs(em))),
+                        "hist_mean_rmse": rmse(ehm),
+                        "rel_rmse_vs_hm": relative_rmse(em, ehm),
+                        "dm_p_vs_hm": dm_hm_p,
+                    }
+                )
+    return pd.DataFrame(rows)
 
 
 def nowcast_latest_gdp(

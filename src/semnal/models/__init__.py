@@ -11,6 +11,7 @@ from semnal.models.gdp import (
     decompose_dfm_news,
     nowcast_latest_gdp,
     run_gdp_backtest,
+    summarize_gdp_subperiods,
     summarize_gdp_vs_benchmarks,
 )
 from semnal.models.inflation import (
@@ -19,6 +20,7 @@ from semnal.models.inflation import (
     explain_nowcast_move,
     nowcast_cpi_at_origin,
     run_inflation_backtest,
+    summarize_inflation_subperiods,
     summarize_inflation_vs_benchmarks,
 )
 
@@ -42,6 +44,8 @@ __all__ = [
     "run_gdp_backtest",
     "run_inflation_backtest",
     "seasonal_mean",
+    "summarize_gdp_subperiods",
     "summarize_gdp_vs_benchmarks",
+    "summarize_inflation_subperiods",
     "summarize_inflation_vs_benchmarks",
 ]

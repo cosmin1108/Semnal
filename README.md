@@ -1,87 +1,85 @@
 # Semnal
 
-**Economia României, înaintea cifrelor oficiale.**
+**Nowcasting macroeconomic deschis pentru România: estimări săptămânale pentru inflație (IPC) și creșterea PIB-ului înaintea comunicatelor INS.**
 
-Semnal estimează săptămânal inflația (IPC) și creșterea PIB-ului României înainte ca INS să publice
-cifrele oficiale, și arată public cât de exacte au fost estimările.
+Dashboard live și carduri publice: **[cosmin1108.github.io/Semnal](https://cosmin1108.github.io/Semnal/)**
 
-> Stadiu: **luna 1 – datele**. Există scheletul complet (stocare cu vintage-uri, ingestori, benchmark-uri,
-> backtest, workflow-uri). Sursele marcate `TODO(verify)` nu au încă URL-urile și codurile de serii verificate.
+---
 
-## Principiul central: vintage-uri
+## Ce face proiectul
 
-Fiecare valoare se salvează împreună cu **data la care a fost publicată** (`vintage_date`). O revizuire
-nu suprascrie nimic, ci adaugă un rând nou. Așa, backtest-ul vede doar ce se știa la fiecare dată
-(`VintageStore.as_of`), iar estimările istorice rămân oneste, fără look-ahead bias.
+Semnal colectează automat indicatori oficiali de frecvență mixtă (zilnici, săptămânali, lunari, trimestriali), îi stochează într-o bază DuckDB/Parquet cu marcaj de publicare (*vintage*), estimează inflația IPC și dinamica PIB înaintea comunicatelor INS și publică automat rezultatele, graficele interactive și datele deschise în `site/`.
 
-## Structura
+### Ce funcționează și limitările asumate
 
-```
+- **Inflație IPC (producție):** model *bottom-up* pe 5 componente (`food`, `fuels`, `energy`, `nonfood_core`, `services`) cu regresie Ridge, calendar fiscal & decizii ANRE (`effective_date` și `announced_date` în [calendar/administrative_measures.csv](calendar/administrative_measures.csv)) și intervale empirice 80%/90%. În backtest-ul *out-of-sample* (`2016–2026`, `T-7` zile), bate semnificativ benchmark-ul *Random Walk* atât în lunile normale, cât și în cele cu șocuri fiscale.
+- **Creștere PIB (*Experimental*):** combinație între modele *Bridge*, *Almon MIDAS* și *Dynamic Factor Model* cu filtru Kalman + descompunere a știrilor (*news decomposition*). Folosește inclusiv *vintage*-uri reale din comunicatele INS pentru comerțul cu amănuntul și producția industrială, dar excluzând anii COVID (`2020–2021`) câștigul față de media istorică rămâne modest (`~0.94×–0.95×` RMSE), motiv pentru care modelul de PIB este etichetat *Experimental*.
+- **Transparența datelor (*vintage*):** nu toate seriile publice au arhivă istorică de revizuiri. Seriile cu istoric real (`ins_press`, `bnr`, `ec_oil`, `energy_ro`) folosesc data exactă a publicării, seriile proxy (`fao`, `fred`) aplică lag fix conservator, iar seriile API de tip *snapshot* (`ins_tempo`, `ec_esi`, `eurostat`) sunt restricționate prin decalajul calendaristic tipic de publicare.
+- **Urmărirea live:** estimările calculate live sunt salvate cu marcaj de timp în [data/parquet/nowcasts.parquet](data/parquet/nowcasts.parquet) și verificate automat față de cifrele INS pe măsură ce apar comunicatele oficiale.
+
+---
+
+## Structura proiectului
+
+```text
 src/semnal/
-  ingestion/      un ingestor pe sursă (INS, BNR, Eurostat, CE-ESI)
-  storage/        DuckDB + export Parquet, cu vintage-uri (schema.sql)
-  models/         benchmark-uri, calendar fiscal, model bottom-up inflație & modele PIB (Bridge/MIDAS/DFM)
-  backtest/       origine mobilă, audit vintage, ragged-edge (T-30/14/7/2), suite benchmark
-  cli.py          `semnal ingest`, `semnal status`, `semnal audit`, `semnal benchmark`, `semnal inflation`, `semnal gdp`, `semnal build-site`
-calendar/         calendarul de măsuri administrative (TVA, accize, energie), completat manual
-data/parquet/     exportul public al datelor (versionat în git)
-site/             site-ul static public (`index.html`, carduri SVG și exporturi CSV)
-notebooks/        explorare
-.github/workflows ci.yml (lint + teste), weekly.yml (ingestie săptămânală, luni 06:00 UTC)
+  ingestion/      ingestoare automate (INS comunicate & TEMPO, BNR, Eurostat, CE-ESI, EC Oil, FAO, FRED, SEN)
+  storage/        stocare DuckDB + export Parquet cu suport pentru vintage-uri (schema.sql)
+  models/         benchmark-uri, calendar fiscal/ANRE, model bottom-up IPC & modele PIB (Bridge/MIDAS/DFM)
+  backtest/       evaluare out-of-sample rolling, audit vintage și simulare ragged-edge (T-30/14/7/2)
+  site/           generator de site static (index.html, carduri SVG & PNG pentru LinkedIn, CSV-uri open-data)
+  cli.py          interfața CLI (`semnal`)
+calendar/         măsuri fiscale și decizii energie cu `announced_date` și `effective_date`
+data/parquet/     exportul public versionat al seriilor, backtest-urilor și estimărilor timestampate
+site/             site-ul static publicat prin GitHub Pages
+.github/workflows workflow-uri CI (teste + rulare programată luni / ferestre INS & CE + deploy Pages)
 ```
 
-## Pornire rapidă
+---
 
-Ai nevoie de [uv](https://docs.astral.sh/uv/). Versiunea de Python (3.12) e fixată în `.python-version`.
+## Rulare locală
+
+Proiectul folosește Python 3.12 și [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync                      # instalează dependențele
-uv run pytest                # rulează testele (fără rețea)
-uv run semnal ingest --export
-uv run semnal status         # ce serii avem, câte rânduri, ultimul vintage
-uv run semnal audit --full   # audit regim vintage și risc look-ahead per serie
-uv run semnal benchmark --save # tabel de erori benchmark 2016-2026 (T-30/14/7/2)
-uv run semnal inflation --save --live # model bottom-up IPC + nowcast live & descompunere
-uv run semnal gdp --save --live       # Bridge/MIDAS/DFM/Ansamblu PIB + news decomposition
-uv run semnal build-site --out site   # site static (index.html, carduri SVG, date CSV)
+uv sync                               # instalează dependențele
+uv run pytest                         # rulează testele unitare (fără rețea)
+uv run semnal ingest --export         # actualizează seriile oficiale și exportă Parquet
+uv run semnal status                  # stare serii, observații și ultimul vintage
+uv run semnal audit --full            # audit regim vintage și risc look-ahead per serie
+uv run semnal benchmark --save        # rulează benchmark-urile (RW, AR(1), medie istorică)
+uv run semnal inflation --save --live # backtest + subperioade + nowcast live IPC
+uv run semnal gdp --save --live       # backtest + ex-COVID + nowcast live PIB
+uv run semnal build-site --out site   # generează site-ul static, cardurile SVG/PNG și CSV-urile
 ```
 
-Baza DuckDB locală (`data/semnal.duckdb`) nu intră în git. Sursa comună e exportul Parquet din
-`data/parquet/`, din care workflow-ul săptămânal reconstruiește baza înainte de fiecare rulare.
+Baza DuckDB locală (`data/semnal.duckdb`) nu este versionată în git; [scripts/restore_from_parquet.py](scripts/restore_from_parquet.py) o reconstruiește integral din `data/parquet/` la fiecare rulare în CI.
 
-## Surse (luna 1)
+---
 
-| Sursă | Ingestor | Stare |
+## Surse de date verificate
+
+| Sursă | Ingestor | Indicatori |
 | --- | --- | --- |
-| INS – comunicate (IPC, PIB semnal & provizoriu) | `ins_press` | verificat pe `insse.ro` (IPC din 2015, PIB semnal & provizoriu cu vintage real) |
-| INS – activitate, salarii & comerț | `ins_tempo` | verificat (`sts_inpr_m`, `sts_trtu_m`, `sts_copr_m`, `une_rt_m`, `ei_eteu27_2020_m`, `COM1072`, `FOM105I`, salarii 2005+) |
-| BNR – curs de referință | `bnr` | verificat pe `curs.bnr.ro` (feed 10 zile + arhivă anuală din 2005) |
-| Eurostat – IAPC, PIB, dobânzi & energie RO | `eurostat` | verificat pe API JSON-stat (`prc_hicp_minr`, `namq_10_gdp`, `sts_inpr_m`, `irt_st_m`, `irt_lt_mcby_m`, `nrg_cb_em`, `sts_trtu_m`) |
-| CE – ESI, încredere și așteptări prețuri | `ec_esi` | verificat pe API Eurostat DG ECFIN (`ei_bssi_m_r2`, `ei_bs*`) |
-| CE – Weekly Oil Bulletin (carburanți RO) | `ec_oil` | verificat pe `energy.ec.europa.eu` (prețuri săptămânale RON/L din 2007) |
-| FAO – Indicele global al prețurilor alimentare | `fao` | verificat pe `fao.org` (indice agregat și 5 sub-indici lunari din 1990) |
-| România – Consum și producție energie SEN | `energy_ro` | verificat pe `energiaromaniei.ro` (medii zilnice MW din telemetria SEN) |
-| FRED – Brent și gaze naturale TTF UE | `fred` | verificat pe `fred.stlouisfed.org` (`DCOILBRENTEU` zilnic, `PNGASEUUSDM` lunar) |
+| INS – comunicate oficiale | `ins_press` | IPC total/grupe/ponderi, PIB semnal & provizoriu, comerț cu amănuntul și producție industrială cu *vintage* real |
+| INS – TEMPO Online | `ins_tempo` | Producție industrială, comerț, construcții, comerț exterior, salarii, șomaj |
+| BNR | `bnr` | Curs de referință EUR/RON, USD/RON (zilnic din 2005) |
+| Eurostat | `eurostat` | IAPC, PIB Zona Euro, dobânzi interbancare & randamente 10Y, comerț auto |
+| Comisia Europeană – DG ECFIN | `ec_esi` | ESI România, Zona Euro & Germania, încredere și așteptări de prețuri |
+| Comisia Europeană – Weekly Oil Bulletin | `ec_oil` | Prețuri săptămânale la pompă în România (benzină Euro 95, motorină) |
+| FAO | `fao` | Indicele global al prețurilor alimentare |
+| România – SEN | `energy_ro` | Consum și producție zilnică de energie electrică |
+| FRED | `fred` | Petrol Brent zilnic și gaze naturale TTF lunar |
 
-Regulă: nicio serie nu primește `verified=True` până nu e verificată de mână la sursă.
-Ingestorii neimplementați sunt săriți cu un avertisment, nu opresc rularea.
+Rapoarte detaliate de evaluare sunt în [docs/](docs/).
 
-## Reguli de lucru
+---
 
-- Orice model se compară cu un benchmark simplu; intră în produs doar dacă îl bate în backtest.
-- Backtest-urile folosesc doar `as_of(...)`. Orice serie fără date de publicare reale se semnalează ca risc de look-ahead.
-- Cod, nume de variabile și comentarii în engleză; documentația pentru utilizatori în română.
-- Scopul de lansare: nowcast inflație, nowcast PIB, tabloul de acuratețe, „Ce a mișcat estimarea”, date deschise.
+## Autor
 
-## Strategia și roadmap-ul
-
-Detaliile complete despre poziționare, sursele extinse de date, arhitectura modelelor și planul de lansare publică sunt în [docs/strategy.md](docs/strategy.md).
-
-1. **Datele și calendarul fiscal** *(Finalizat)* – ingestie automată pentru toate sursele verificate (INS, BNR, Eurostat, CE-ESI, carburanți, energie, FAO, materii prime FRED, piața auto) + `calendar/administrative_measures.csv` (`2010–2026`). *Gata când:* o comandă aduce toate seriile la zi.
-2. **Vintage-uri și benchmark-uri** *(Finalizat)* – audit *vintage* & *look-ahead* pe toate cele 73 de serii, simulare *ragged edge* (`T-30`, `T-14`, `T-7`, `T-2`) și tabel de erori `2016–2026` pe `first_release` și `latest` ([raport Etapa 2](docs/stage2_benchmarks.md)).
-3. **Modelul de inflație** *(Finalizat)* – model *bottom-up* pe 5 componente (`food`, `fuels`, `energy`, `nonfood_core`, `services`) + calendarul de măsuri fiscale, intervale empirice 80%/90% și descompunere ([raport Etapa 3](docs/stage3_inflation.md)).
-4. **Modelul de PIB** *(Finalizat)* – Bridge, Almon MIDAS, Dynamic Factor Model (Kalman + *news decomposition*) și ansamblu ponderat, evaluat pe `first_release` și `latest` ([raport Etapa 4](docs/stage4_gdp.md)).
-5. **Live, site public și lansare** *(Finalizat)* – rulare săptămânală + în zilele de comunicat INS, site static generat în CI, carduri grafice și date deschise.
+**Dinu Andrei Cosmin**  
+- LinkedIn: [linkedin.com/in/dinuandreicosmin](https://www.linkedin.com/in/dinuandreicosmin/)
+- GitHub: [github.com/cosmin1108](https://github.com/cosmin1108)
 
 ## Licență
 

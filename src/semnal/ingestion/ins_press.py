@@ -37,6 +37,8 @@ INS_CERT_PATH = Path(__file__).with_name("certs") / "sectigo_r36.pem"
 CPI_TAG_URL = "https://insse.ro/cms/ro/tags/comunicat-indicele-preturilor-de-consum"
 GDP_FLASH_TAG_URL = "https://insse.ro/cms/ro/tags/comunicat-evolutia-pib"
 GDP_PROV_TAG_URL = "https://insse.ro/cms/ro/tags/comunicat-pib-trimestrial"
+RETAIL_TAG_URL = "https://insse.ro/cms/ro/tags/comunicat-comert-cu-amanuntul"
+IP_TAG_URL = "https://insse.ro/cms/ro/tags/comunicat-indicii-productiei-industriale"
 
 _RO_MONTHS = {
     "ianuarie": 1,
@@ -221,6 +223,22 @@ class InsPressReleaseIngestor(Ingestor):
         SeriesSpec(
             "ins_gdp_yoy", "GDP, y/y growth, unadjusted (INS)", "Q", "%", "pib/yoy", True
         ),
+        SeriesSpec(
+            "ins_retail_mom_sa",
+            "Retail trade volume, m/m SA (INS press vintage)",
+            "M",
+            "%",
+            "retail/mom_sa",
+            True,
+        ),
+        SeriesSpec(
+            "ins_ip_mom_sa",
+            "Industrial production, m/m SA (INS press vintage)",
+            "M",
+            "%",
+            "ip/mom_sa",
+            True,
+        ),
     )
 
     def run(self, client: httpx.Client | None = None) -> pd.DataFrame:
@@ -251,6 +269,8 @@ class InsPressReleaseIngestor(Ingestor):
             ("cpi", CPI_TAG_URL),
             ("gdp", GDP_FLASH_TAG_URL),
             ("gdp", GDP_PROV_TAG_URL),
+            ("retail", RETAIL_TAG_URL),
+            ("ip", IP_TAG_URL),
         ):
             resp = client.get(url)
             resp.raise_for_status()
@@ -264,6 +284,8 @@ class InsPressReleaseIngestor(Ingestor):
             ("cpi", CPI_TAG_URL),
             ("gdp", GDP_FLASH_TAG_URL),
             ("gdp", GDP_PROV_TAG_URL),
+            ("retail", RETAIL_TAG_URL),
+            ("ip", IP_TAG_URL),
         ):
             resp = client.get(url)
             resp.raise_for_status()
@@ -299,6 +321,14 @@ class InsPressReleaseIngestor(Ingestor):
                 df = parse_ins_cpi_excel(
                     resp.content, vintage_date=item.release_date, filename=item.attachment_url
                 )
+            elif item.kind == "retail":
+                df = parse_ins_retail_excel(
+                    resp.content, vintage_date=item.release_date, filename=item.attachment_url
+                )
+            elif item.kind == "ip":
+                df = parse_ins_ip_excel(
+                    resp.content, vintage_date=item.release_date, filename=item.attachment_url
+                )
             else:
                 df = parse_ins_gdp_excel(resp.content, vintage_date=item.release_date)
             if not df.empty:
@@ -318,13 +348,13 @@ def parse_tag_page(html: str, kind: str) -> tuple[list[PressReleaseItem], int]:
     for article in re.findall(r"<article\b.*?</article>", html, re.S):
         title_m = re.search(r'dc:title"\s+content="([^"]+)"', article)
         date_m = re.search(r'dc:date[^"]*"\s+content="([^"]+)"', article)
-        xls_m = re.search(r'href="([^"]+\.xlsx?)"', article, re.I)
-        if not (date_m and xls_m):
+        urls = [u.strip() for u in re.findall(r'href="([^"]+\.xlsx?)"', article, re.I)]
+        urls = [u for u in urls if "coeficienti_ponderare" not in u.lower()]
+        if not (date_m and urls):
             continue
         release_date = pd.Timestamp(date_m.group(1)).date()
-        url = xls_m.group(1).strip()
-        if url.startswith("/"):
-            url = f"https://insse.ro{url}"
+        pref = next((u for u in urls if "anexa_date" in u.lower()), urls[0])
+        url = f"https://insse.ro{pref}" if pref.startswith("/") else pref
         items.append(
             PressReleaseItem(
                 kind=kind,
@@ -630,6 +660,126 @@ def _find_year_before(row: pd.Series, limit_col: int) -> int | None:
         if _is_bare_year(val):
             return int(float(str(val).strip()))
     return None
+
+
+_RO_SHORT_MONTHS = {
+    "ian": 1,
+    "feb": 2,
+    "mar": 3,
+    "apr": 4,
+    "mai": 5,
+    "iun": 6,
+    "iul": 7,
+    "aug": 8,
+    "sep": 9,
+    "oct": 10,
+    "nov": 11,
+    "dec": 12,
+}
+
+
+def parse_ins_retail_excel(
+    content: bytes, vintage_date: date, filename: str = ""
+) -> pd.DataFrame:
+    """Parse SA m/m retail trade volume (G47) from INS `LP` sheet."""
+    xl = _open_excel(content)
+    sheets = {_norm(name): name for name in xl.sheet_names}
+    lp_name = sheets.get("lp")
+    if not lp_name:
+        return pd.DataFrame(columns=_OBS_COLUMNS)
+    lp = pd.read_excel(xl, sheet_name=lp_name, header=None)
+
+    sa_start = 0
+    for idx, row in lp.iterrows():
+        line = " ".join(_norm(v) for v in row if pd.notna(v))
+        if "ajustat" in line:
+            sa_start = int(idx)
+            break
+
+    hdr_idx = None
+    g47_idx = None
+    for idx in range(sa_start, len(lp)):
+        c0 = _norm(lp.iloc[idx, 0])
+        if c0 == "simbol" and hdr_idx is None:
+            hdr_idx = idx
+        elif c0 == "g47" and hdr_idx is not None:
+            g47_idx = idx
+            break
+    if hdr_idx is None or g47_idx is None:
+        return pd.DataFrame(columns=_OBS_COLUMNS)
+
+    m_cols: list[tuple[int, int]] = []
+    for c in range(2, lp.shape[1]):
+        m_num = _RO_SHORT_MONTHS.get(_norm(lp.iloc[hdr_idx, c])[:3])
+        if m_num is not None:
+            m_cols.append((c, m_num))
+    if not m_cols:
+        return pd.DataFrame(columns=_OBS_COLUMNS)
+
+    last_c, last_m = m_cols[-1]
+    m_fn = re.search(r"com_amanunt_(\d{2})r(\d{2})", filename, re.I)
+    if m_fn:
+        cur_year = 2000 + int(m_fn.group(2))
+    else:
+        cur_year = vintage_date.year if last_m <= vintage_date.month else vintage_date.year - 1
+
+    col_periods: list[tuple[int, date]] = [(last_c, date(cur_year, last_m, 1))]
+    prev_m = last_m
+    for c, m_num in reversed(m_cols[:-1]):
+        if m_num > prev_m:
+            cur_year -= 1
+        col_periods.append((c, date(cur_year, m_num, 1)))
+        prev_m = m_num
+
+    rows: list[dict] = []
+    for c, period in reversed(col_periods):
+        val = _to_float(lp.iloc[g47_idx, c])
+        if val is not None:
+            rows.append(_obs("ins_retail_mom_sa", period, val - 100.0, vintage_date))
+    return pd.DataFrame(rows, columns=_OBS_COLUMNS)
+
+
+def parse_ins_ip_excel(
+    content: bytes, vintage_date: date, filename: str = ""
+) -> pd.DataFrame:
+    """Parse SA m/m total industrial production index from INS press Excel."""
+    xl = _open_excel(content)
+    sheets = {_norm(name): name for name in xl.sheet_names}
+    t_name = next((orig for norm, orig in sheets.items() if "tabel_serie ajustata" in norm), None)
+    if not t_name:
+        return pd.DataFrame(columns=_OBS_COLUMNS)
+    df = pd.read_excel(xl, sheet_name=t_name, header=None)
+
+    ref_period: date | None = None
+    for idx in range(min(8, len(df))):
+        for val in df.iloc[idx]:
+            txt = _norm(val)
+            for m_name, m_num in _RO_MONTHS.items():
+                m = re.search(rf"\b{m_name}\s+(20\d{{2}})\b", txt)
+                if m:
+                    ref_period = date(int(m.group(1)), m_num, 1)
+                    break
+            if ref_period is not None:
+                break
+        if ref_period is not None:
+            break
+
+    if ref_period is None:
+        m_fn = re.search(r"ipi(\d{2})r(\d{2})", filename, re.I)
+        if m_fn:
+            ref_period = date(2000 + int(m_fn.group(2)), int(m_fn.group(1)), 1)
+    if ref_period is None:
+        return pd.DataFrame(columns=_OBS_COLUMNS)
+
+    for idx in range(len(df)):
+        if _norm(df.iloc[idx, 0]).startswith("industrie - total"):
+            val = _to_float(df.iloc[idx, 1])
+            if val is not None:
+                return pd.DataFrame(
+                    [_obs("ins_ip_mom_sa", ref_period, val - 100.0, vintage_date)],
+                    columns=_OBS_COLUMNS,
+                )
+    return pd.DataFrame(columns=_OBS_COLUMNS)
 
 
 def _to_float(val: object) -> float | None:

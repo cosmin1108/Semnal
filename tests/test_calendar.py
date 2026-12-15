@@ -7,6 +7,7 @@ CALENDAR_CSV = ROOT / "calendar" / "administrative_measures.csv"
 ALLOWED_COMPONENTS = {"food", "nonfood", "services", "energy", "fuel"}
 EXPECTED_COLUMNS = [
     "effective_date",
+    "announced_date",
     "measure",
     "component",
     "description",
@@ -26,8 +27,10 @@ def test_administrative_measures_calendar_is_valid_and_verified():
     seen_keys: set[tuple[str, str, str]] = set()
     dates: list[date] = []
     for row in rows:
-        parsed_date = date.fromisoformat(row["effective_date"])
-        dates.append(parsed_date)
+        eff_date = date.fromisoformat(row["effective_date"])
+        ann_date = date.fromisoformat(row["announced_date"])
+        assert ann_date <= eff_date, f"announced_date > effective_date on {row}"
+        dates.append(eff_date)
         assert row["measure"].strip()
         assert row["component"] in ALLOWED_COMPONENTS
         assert row["description"].strip()

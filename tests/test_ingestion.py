@@ -17,6 +17,8 @@ from semnal.ingestion.ins_press import (
     InsPressReleaseIngestor,
     parse_ins_cpi_excel,
     parse_ins_gdp_excel,
+    parse_ins_ip_excel,
+    parse_ins_retail_excel,
     parse_tag_page,
 )
 from semnal.ingestion.ins_tempo import InsTempoIngestor, parse_gov2_rows, parse_ins_wage_html
@@ -288,6 +290,39 @@ def test_energy_ro_csv_parser():
     row = df[(df["period"] == date(2026, 12, 11)) & (df["series_id"] == "ro_grid_net_import_mw")]
     assert row.iloc[0]["value"] == pytest.approx(-200.0)
     assert row.iloc[0]["vintage_date"] == date(2026, 12, 11)
+
+
+def test_ins_retail_and_ip_excel_parsers():
+    retail_wb = _xlsx_bytes(
+        {
+            "LP": [
+                ["Indici ajustati sezonier", None, None, None],
+                ["Simbol", "Denumire", "Dec", "Ian"],
+                ["G47", "Total retail", 100.6, 98.5],
+            ]
+        }
+    )
+    rdf = parse_ins_retail_excel(retail_wb, date(2026, 3, 4), "com_amanunt_01r26.xls")
+    assert len(rdf) == 2
+    assert rdf.iloc[0]["series_id"] == "ins_retail_mom_sa"
+    assert rdf.iloc[0]["period"] == date(2025, 12, 1)
+    assert rdf.iloc[0]["value"] == pytest.approx(0.6)
+    assert rdf.iloc[1]["period"] == date(2026, 1, 1)
+    assert rdf.iloc[1]["value"] == pytest.approx(-1.5)
+
+    ip_wb = _xlsx_bytes(
+        {
+            "tabel_serie ajustata sezonier": [
+                ["Activitati", "Octombrie 2026", "Octombrie 2025"],
+                ["INDUSTRIE - TOTAL", 99.8, 93.4],
+            ]
+        }
+    )
+    idf = parse_ins_ip_excel(ip_wb, date(2026, 12, 15), "ipi10r26.xls")
+    assert len(idf) == 1
+    assert idf.iloc[0]["series_id"] == "ins_ip_mom_sa"
+    assert idf.iloc[0]["period"] == date(2026, 10, 1)
+    assert idf.iloc[0]["value"] == pytest.approx(-0.2)
 
 
 def test_fred_csv_parser():
