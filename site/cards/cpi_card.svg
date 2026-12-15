@@ -1,32 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"
-     viewBox="0 0 1200 630">
-  <defs>
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#071324"/>
-      <stop offset="100%" stop-color="#102544"/>
-    </linearGradient>
-  </defs>
-  <rect width="1200" height="630" fill="url(#bgGrad)"/>
-  <circle cx="1060" cy="110" r="190" fill="#f59e0b" fill-opacity="0.10"/>
-  <rect x="34" y="34" width="1132" height="562" rx="18"
-        fill="#0d1d36" fill-opacity="0.88" stroke="#223b66" stroke-width="1.5"/>
-  <rect x="34" y="34" width="1132" height="6" rx="3" fill="#f59e0b"/>
-  <text x="64" y="84" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="18" font-weight="700"
-        fill="#f59e0b" letter-spacing="1.4">SEMNAL • NOWCAST INFLAȚIE • DECEMBRIE 2026</text>
-  <text x="64" y="130" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="30" font-weight="700"
-        fill="#f8fafc">Estimare IPC anual (calculată la 15 dec 2026)</text>
-  <text x="64" y="230" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="76" font-weight="800"
-        fill="#ffffff">6.95%</text>
-  <text x="64" y="264" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="18" font-weight="600"
-        fill="#94a3b8">ritm anual (an/an)</text>
-  <line x1="420" y1="164" x2="420" y2="276" stroke="#243b61" stroke-width="2"/>
-  <text x="452" y="190" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="21" font-weight="600"
-        fill="#e2e8f0">Ritm lunar: +0.42% | Ultimul INS (nov &#x27;26): 6.74%</text>
-  <text x="452" y="228" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="20" font-weight="700"
-        fill="#f59e0b">Interval empiric 80%: 6.44% – 7.46%</text>
-  <text x="452" y="264" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="18"
-        fill="#cbd5e1">Schimbare pe 7 zile (an/an): -0.16 pp</text>
-  <rect x="64" y="317" width="1072" height="36" rx="8" fill="#16294a" fill-opacity="0.9"/><text x="84" y="342" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="18" fill="#e2e8f0">Alimentare (32.5%)</text><rect x="620" y="328" width="210" height="8" rx="4" fill="#091529"/><rect x="620" y="328" width="210.0" height="8" rx="4" fill="#fb7185"/><text x="1116" y="342" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, monospace" font-size="18" font-weight="700" fill="#f8fafc">+0.83% m/m  (+0.268 pp)</text><rect x="64" y="361" width="1072" height="36" rx="8" fill="#16294a" fill-opacity="0.9"/><text x="84" y="386" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="18" fill="#e2e8f0">Combustibili (8.4%)</text><rect x="620" y="372" width="210" height="8" rx="4" fill="#091529"/><rect x="620" y="372" width="112.2" height="8" rx="4" fill="#2dd4bf"/><text x="1116" y="386" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, monospace" font-size="18" font-weight="700" fill="#f8fafc">-1.71% m/m  (-0.143 pp)</text><rect x="64" y="405" width="1072" height="36" rx="8" fill="#16294a" fill-opacity="0.9"/><text x="84" y="430" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="18" fill="#e2e8f0">Energie (electricitate &amp; gaze) (6.5%)</text><rect x="620" y="416" width="210" height="8" rx="4" fill="#091529"/><rect x="620" y="416" width="43.2" height="8" rx="4" fill="#fb7185"/><text x="1116" y="430" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, monospace" font-size="18" font-weight="700" fill="#f8fafc">+0.85% m/m  (+0.055 pp)</text><rect x="64" y="449" width="1072" height="36" rx="8" fill="#16294a" fill-opacity="0.9"/><text x="84" y="474" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="18" fill="#e2e8f0">Nealimentare (fără energie/comb.) (32.0%)</text><rect x="620" y="460" width="210" height="8" rx="4" fill="#091529"/><rect x="620" y="460" width="103.5" height="8" rx="4" fill="#fb7185"/><text x="1116" y="474" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, monospace" font-size="18" font-weight="700" fill="#f8fafc">+0.41% m/m  (+0.132 pp)</text><rect x="64" y="493" width="1072" height="36" rx="8" fill="#16294a" fill-opacity="0.9"/><text x="84" y="518" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="18" fill="#e2e8f0">Servicii (20.6%)</text><rect x="620" y="504" width="210" height="8" rx="4" fill="#091529"/><rect x="620" y="504" width="83.5" height="8" rx="4" fill="#fb7185"/><text x="1116" y="518" text-anchor="end" font-family="DejaVu Sans Mono, Liberation Mono, monospace" font-size="18" font-weight="700" fill="#f8fafc">+0.52% m/m  (+0.107 pp)</text>
-  <text x="64" y="574" font-family="DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif" font-size="16"
-        fill="#64748b">Semnal • Dinu Andrei Cosmin • BNR, INS, Eurostat, CE, FAO, FRED • CC-BY 4.0</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#F6F7F9"/>
+<rect x="0" y="0" width="14" height="630" fill="#D4890F"/>
+<text x="80" y="92" font-family="DejaVu Serif, Liberation Serif, Georgia, serif" font-size="34" font-weight="bold" fill="#1C2233">Semnal</text>
+<text x="1120" y="92" text-anchor="end" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="20" fill="#5B6375">Estimare din 15 decembrie 2026</text>
+<text x="80" y="156" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="28" fill="#1C2233">Inflația anuală pentru decembrie 2026</text>
+<text x="76" y="262" font-family="DejaVu Serif, Liberation Serif, Georgia, serif" font-size="104" font-weight="bold" fill="#1C2233">6,95%</text>
+<text x="560" y="214" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="23" fill="#1C2233">Interval de 80%: 6,44% – 7,46%</text>
+<text x="560" y="252" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="23" fill="#5B6375">Ultima cifră INS (noiembrie 2026): 6,74%</text>
+<line x1="80" y1="310" x2="1120" y2="310" stroke="#DCDFE6" stroke-width="2"/>
+<text x="80" y="372" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="21" fill="#1C2233">Alimente</text><line x1="760" y1="352" x2="760" y2="378" stroke="#DCDFE6" stroke-width="2"/><rect x="760.0" y="358" width="150.0" height="12" fill="#B03A2E"/><text x="1120" y="372" text-anchor="end" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="21" font-weight="bold" fill="#1C2233">+0,27 pp</text><text x="80" y="412" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="21" fill="#1C2233">Alte bunuri</text><line x1="760" y1="392" x2="760" y2="418" stroke="#DCDFE6" stroke-width="2"/><rect x="760.0" y="398" width="73.9" height="12" fill="#B03A2E"/><text x="1120" y="412" text-anchor="end" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="21" font-weight="bold" fill="#1C2233">+0,13 pp</text><text x="80" y="452" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="21" fill="#1C2233">Servicii</text><line x1="760" y1="432" x2="760" y2="458" stroke="#DCDFE6" stroke-width="2"/><rect x="760.0" y="438" width="59.7" height="12" fill="#B03A2E"/><text x="1120" y="452" text-anchor="end" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="21" font-weight="bold" fill="#1C2233">+0,11 pp</text><text x="80" y="492" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="21" fill="#1C2233">Electricitate și gaze</text><line x1="760" y1="472" x2="760" y2="498" stroke="#DCDFE6" stroke-width="2"/><rect x="760.0" y="478" width="30.8" height="12" fill="#B03A2E"/><text x="1120" y="492" text-anchor="end" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="21" font-weight="bold" fill="#1C2233">+0,06 pp</text><text x="80" y="532" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="21" fill="#1C2233">Carburanți</text><line x1="760" y1="512" x2="760" y2="538" stroke="#DCDFE6" stroke-width="2"/><rect x="679.9" y="518" width="80.1" height="12" fill="#23715F"/><text x="1120" y="532" text-anchor="end" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="21" font-weight="bold" fill="#1C2233">−0,14 pp</text>
+<text x="80" y="590" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="19" fill="#5B6375">Contribuții la creșterea lunară a prețurilor</text>
+<text x="1120" y="590" text-anchor="end" font-family="DejaVu Sans, Liberation Sans, Arial, sans-serif" font-size="19" font-weight="bold" fill="#1C2233">Dinu Andrei Cosmin · cosmin1108.github.io/Semnal</text>
 </svg>
