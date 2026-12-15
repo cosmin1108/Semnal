@@ -37,6 +37,8 @@ SITE_URL_SHORT = "cosmin1108.github.io/Semnal"
 AUTHOR_NAME = "Dinu Andrei Cosmin"
 AUTHOR_LINKEDIN = "https://www.linkedin.com/in/dinuandreicosmin/"
 AUTHOR_GITHUB = "https://github.com/cosmin1108/Semnal"
+# Code licence sentence shown in the site footer (keep in sync with README).
+CODE_LICENSE_NOTE = "Codul: toate drepturile rezervate."
 # Short bio shown in the "Despre mine" section; edit freely.
 AUTHOR_BIO = (
     "Studiez la FSEGA, în Cluj, și lucrez cu date. Mă interesează econometria "
@@ -1451,7 +1453,7 @@ def build_site(
 
 <footer>
   <div class="wrap">© {year} {html.escape(AUTHOR_NAME)}. Datele și metodologia sunt sub
-    licență CC-BY 4.0, codul sub licență MIT. Semnal nu e afiliat cu INS sau BNR.</div>
+    licență CC-BY 4.0. {CODE_LICENSE_NOTE} Semnal nu e afiliat cu INS sau BNR.</div>
 </footer>
 <script>{_JS}</script>
 </body>
