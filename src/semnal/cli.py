@@ -20,7 +20,10 @@ from semnal.config import DB_PATH, PARQUET_DIR
 from semnal.ingestion import INGESTORS, get_ingestor
 from semnal.models import (
     explain_nowcast_move,
+    nowcast_latest_gdp,
+    run_gdp_backtest,
     run_inflation_backtest,
+    summarize_gdp_vs_benchmarks,
     summarize_inflation_vs_benchmarks,
 )
 from semnal.storage import VintageStore
@@ -213,6 +216,86 @@ def cmd_inflation(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_gdp(args: argparse.Namespace) -> int:
+    with VintageStore(args.db) as store:
+        preds = run_gdp_backtest(store)
+        bench_path = PARQUET_DIR / "benchmark_predictions.parquet"
+        if bench_path.exists():
+            bench = pd.read_parquet(bench_path)
+        else:
+            bench = run_benchmark_backtest(store, targets=("ins_gdp_qoq_sa", "ins_gdp_yoy_sa"))
+        summary = summarize_gdp_vs_benchmarks(preds, bench)
+
+        display = summary.copy()
+        for col in (
+            "rmse",
+            "mae",
+            "rw_rmse",
+            "ar1_rmse",
+            "hist_mean_rmse",
+            "rel_rmse_vs_rw",
+            "rel_rmse_vs_ar1",
+            "rel_rmse_vs_hm",
+            "dm_p_vs_rw",
+            "dm_p_vs_hm",
+            "cov_80",
+            "cov_90",
+        ):
+            display[col] = display[col].map(lambda x: f"{x:.3f}" if x == x else "-")
+        print("=== GDP Models Backtest vs Benchmarks (2016-2026) ===")
+        print(display.to_string(index=False))
+
+        as_of_dt = date.fromisoformat(args.as_of) if args.as_of else date.today()
+        fcst, news_df, intervals = nowcast_latest_gdp(
+            store, as_of_date=as_of_dt, backtest_preds=preds
+        )
+        lo_q, hi_q = intervals["ins_gdp_qoq_sa"]
+        lo_y, hi_y = intervals["ins_gdp_yoy_sa"]
+        print(
+            f"\n=== Live GDP Nowcast for {fcst.period} (as of {fcst.origin}, "
+            f"last INS release {fcst.last_gdp_period}) ==="
+        )
+        print(f"GDP QoQ SA: {fcst.qoq_sa:.2f}% [80%: {lo_q:.2f}% .. {hi_q:.2f}%]")
+        print(f"GDP YoY SA: {fcst.yoy_sa:.2f}% [80%: {lo_y:.2f}% .. {hi_y:.2f}%]")
+        print(
+            "Model breakdown QoQ SA:",
+            {k: round(v, 3) for k, v in fcst.model_preds_qoq.items()},
+        )
+        print("Ensemble weights:", {k: round(v, 3) for k, v in fcst.ensemble_weights.items()})
+        print("\n--- Kalman News Decomposition (last 7 days) ---")
+        if news_df.empty:
+            print("No newly published or revised monthly indicators in the last 7 days.")
+        else:
+            print(news_df.head(12).round(3).to_string(index=False))
+
+        if args.save:
+            PARQUET_DIR.mkdir(parents=True, exist_ok=True)
+            preds.to_parquet(PARQUET_DIR / "gdp_backtest.parquet", index=False)
+            summary.to_parquet(PARQUET_DIR / "gdp_summary.parquet", index=False)
+            if args.live:
+                store.save_nowcast(
+                    "gdp_qoq_sa",
+                    fcst.period,
+                    fcst.origin,
+                    "gdp_ensemble",
+                    fcst.qoq_sa,
+                    lo_q,
+                    hi_q,
+                )
+                store.save_nowcast(
+                    "gdp_yoy_sa",
+                    fcst.period,
+                    fcst.origin,
+                    "gdp_ensemble",
+                    fcst.yoy_sa,
+                    lo_y,
+                    hi_y,
+                )
+                store.export_parquet(PARQUET_DIR)
+            log.info("saved GDP outputs to %s", PARQUET_DIR)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     parser = argparse.ArgumentParser(prog="semnal")
@@ -256,6 +339,16 @@ def main(argv: list[str] | None = None) -> int:
         "--save", action="store_true", help="save backtest & summary Parquet outputs"
     )
     p_inf.set_defaults(func=cmd_inflation)
+
+    p_gdp = sub.add_parser(
+        "gdp", help="run Bridge/MIDAS/DFM/Ensemble GDP backtest and live nowcast"
+    )
+    p_gdp.add_argument("--as-of", help="override information-set date YYYY-MM-DD")
+    p_gdp.add_argument("--live", action="store_true", help="record live nowcast in DuckDB/Parquet")
+    p_gdp.add_argument(
+        "--save", action="store_true", help="save backtest & summary Parquet outputs"
+    )
+    p_gdp.set_defaults(func=cmd_gdp)
 
     args = parser.parse_args(argv)
     return args.func(args)
