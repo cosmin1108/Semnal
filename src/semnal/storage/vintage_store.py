@@ -168,7 +168,7 @@ class VintageStore:
         upper_80: float | None = None,
     ) -> None:
         self.con.execute(
-            "INSERT INTO nowcasts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO nowcasts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             [target_id, period, made_at, model, value, lower_80, upper_80, datetime.now()],
         ).fetchall()
 

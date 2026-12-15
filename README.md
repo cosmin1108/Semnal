@@ -20,9 +20,9 @@ nu suprascrie nimic, ci adaugă un rând nou. Așa, backtest-ul vede doar ce se 
 src/semnal/
   ingestion/      un ingestor pe sursă (INS, BNR, Eurostat, CE-ESI)
   storage/        DuckDB + export Parquet, cu vintage-uri (schema.sql)
-  models/         benchmark-uri: random walk, medie istorică, medie sezonieră, AR(1)
+  models/         benchmark-uri, calendar fiscal și modelul bottom-up de inflație
   backtest/       origine mobilă, audit vintage, ragged-edge (T-30/14/7/2), suite benchmark
-  cli.py          `semnal ingest`, `semnal status`, `semnal audit`, `semnal benchmark`
+  cli.py          `semnal ingest`, `semnal status`, `semnal audit`, `semnal benchmark`, `semnal inflation`
 calendar/         calendarul de măsuri administrative (TVA, accize, energie), completat manual
 data/parquet/     exportul public al datelor (versionat în git)
 site/             placeholder pentru site (luna 5)
@@ -41,6 +41,7 @@ uv run semnal ingest --export
 uv run semnal status         # ce serii avem, câte rânduri, ultimul vintage
 uv run semnal audit --full   # audit regim vintage și risc look-ahead per serie
 uv run semnal benchmark --save # tabel de erori benchmark 2016-2026 (T-30/14/7/2)
+uv run semnal inflation --save --live # model bottom-up IPC + nowcast live & descompunere
 ```
 
 Baza DuckDB locală (`data/semnal.duckdb`) nu intră în git. Sursa comună e exportul Parquet din
@@ -76,7 +77,7 @@ Detaliile complete despre poziționare, sursele extinse de date, arhitectura mod
 
 1. **Datele și calendarul fiscal** *(Finalizat)* – ingestie automată pentru toate sursele verificate (INS, BNR, Eurostat, CE-ESI, carburanți, energie, FAO, materii prime FRED, piața auto) + `calendar/administrative_measures.csv` (`2010–2026`). *Gata când:* o comandă aduce toate seriile la zi.
 2. **Vintage-uri și benchmark-uri** *(Finalizat)* – audit *vintage* & *look-ahead* pe toate cele 73 de serii, simulare *ragged edge* (`T-30`, `T-14`, `T-7`, `T-2`) și tabel de erori `2016–2026` pe `first_release` și `latest` ([raport Etapa 2](docs/stage2_benchmarks.md)).
-3. **Modelul de inflație** – *bottom-up* pe componente, plus calendarul de măsuri administrative.
+3. **Modelul de inflație** *(Finalizat)* – model *bottom-up* pe 5 componente (`food`, `fuels`, `energy`, `nonfood_core`, `services`) + calendarul de măsuri fiscale, intervale empirice 80%/90% și descompunere ([raport Etapa 3](docs/stage3_inflation.md)).
 4. **Modelul de PIB** – bridge, MIDAS, model cu factori (DFM/Kalman + *news decomposition*), ansamblu.
 5. **Live, site public și lansare** – rulare săptămânală + în zilele de comunicat INS, site static generat în CI, carduri grafice și date deschise.
 
