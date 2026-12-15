@@ -6,6 +6,11 @@ on:
     paths:
       - "site/**"
       - ".github/workflows/pages.yml"
+  # Commits pushed by the scheduled job use GITHUB_TOKEN, which does not trigger `push`
+  # workflows, so redeploy whenever that job finishes successfully.
+  workflow_run:
+    workflows: ["Scheduled ingest and nowcast"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +24,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
