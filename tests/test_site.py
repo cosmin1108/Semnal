@@ -252,10 +252,10 @@ def test_build_site_generates_html_cards_and_csvs(tmp_path):
 
     assert index_path.exists()
     html_text = index_path.read_text(encoding="utf-8")
-    assert "Semnal — Nowcasting macroeconomic pentru România" in html_text
+    assert "estimate înainte de INS" in html_text
     assert "dinuandreicosmin" in html_text
     assert 'property="og:image"' in html_text
-    assert "Experimental" in html_text
+    assert "experimental" in html_text
     assert "<details" in html_text
     assert "<svg" in html_text
     assert (out_dir / ".nojekyll").exists()
