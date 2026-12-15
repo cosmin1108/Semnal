@@ -3,7 +3,13 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from semnal.models import GDP_PREDICTOR_IDS, run_gdp_backtest, run_inflation_backtest
+from semnal.models import (
+    GDP_PREDICTOR_IDS,
+    run_gdp_backtest,
+    run_inflation_backtest,
+    summarize_gdp_subperiods,
+    summarize_inflation_subperiods,
+)
 from semnal.models.gdp import summarize_gdp_vs_benchmarks
 from semnal.models.inflation import summarize_inflation_vs_benchmarks
 from semnal.site import build_site
@@ -222,12 +228,16 @@ def test_build_site_generates_html_cards_and_csvs(tmp_path):
             ignore_index=True,
         )
         inf_sum = summarize_inflation_vs_benchmarks(inf_bt, bench)
+        inf_sub = summarize_inflation_subperiods(inf_bt, bench)
         gdp_sum = summarize_gdp_vs_benchmarks(gdp_bt, bench)
+        gdp_sub = summarize_gdp_subperiods(gdp_bt, bench)
 
         inf_bt.to_parquet(pq_dir / "inflation_backtest.parquet", index=False)
         inf_sum.to_parquet(pq_dir / "inflation_summary.parquet", index=False)
+        inf_sub.to_parquet(pq_dir / "inflation_subperiods.parquet", index=False)
         gdp_bt.to_parquet(pq_dir / "gdp_backtest.parquet", index=False)
         gdp_sum.to_parquet(pq_dir / "gdp_summary.parquet", index=False)
+        gdp_sub.to_parquet(pq_dir / "gdp_subperiods.parquet", index=False)
         store.save_nowcast(
             "cpi_yoy", date(2026, 7, 1), date(2026, 6, 30), "bottom_up_ridge", 5.8, 5.1, 6.5
         )
@@ -243,10 +253,16 @@ def test_build_site_generates_html_cards_and_csvs(tmp_path):
     assert index_path.exists()
     html_text = index_path.read_text(encoding="utf-8")
     assert "Semnal — Nowcasting macroeconomic pentru România" in html_text
+    assert "dinuandreicosmin" in html_text
+    assert 'property="og:image"' in html_text
+    assert "Experimental" in html_text
+    assert "<details" in html_text
     assert "<svg" in html_text
     assert (out_dir / ".nojekyll").exists()
     assert (out_dir / "cards" / "cpi_card.svg").exists()
     assert (out_dir / "cards" / "gdp_card.svg").exists()
+    assert (out_dir / "cards" / "cpi_card.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+    assert (out_dir / "cards" / "gdp_card.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
     assert (out_dir / "data" / "inflation_backtest.csv").exists()
     assert (out_dir / "data" / "gdp_backtest.csv").exists()
     assert (out_dir / "data" / "nowcasts.csv").exists()

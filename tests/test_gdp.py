@@ -11,6 +11,7 @@ from semnal.models import (
     decompose_dfm_news,
     nowcast_latest_gdp,
     run_gdp_backtest,
+    summarize_gdp_subperiods,
 )
 from semnal.models.gdp import (
     _chain_yoy_sa,
@@ -196,3 +197,8 @@ def test_gdp_models_backtest_news_and_live_nowcast():
     assert sum(fcst.ensemble_weights.values()) == pytest.approx(1.0)
     assert intervals["ins_gdp_qoq_sa"][0] < fcst.qoq_sa < intervals["ins_gdp_qoq_sa"][1]
     assert isinstance(live_news, pd.DataFrame)
+
+    bench = bt[bt["model"] == "bridge"].assign(model="historical_mean")
+    sub_df = summarize_gdp_subperiods(bt, bench, horizon_days=7)
+    assert set(sub_df["subperiod"]) == {"all", "ex_covid"}
+    assert "gdp_equal" in set(sub_df["model"])

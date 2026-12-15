@@ -24,7 +24,9 @@ from semnal.models import (
     nowcast_latest_gdp,
     run_gdp_backtest,
     run_inflation_backtest,
+    summarize_gdp_subperiods,
     summarize_gdp_vs_benchmarks,
+    summarize_inflation_subperiods,
     summarize_inflation_vs_benchmarks,
 )
 from semnal.site import build_site
@@ -151,6 +153,7 @@ def cmd_inflation(args: argparse.Namespace) -> int:
         else:
             bench = run_benchmark_backtest(store, targets=("ins_cpi_mom", "ins_cpi_yoy"))
         summary = summarize_inflation_vs_benchmarks(preds, bench)
+        subperiods = summarize_inflation_subperiods(preds, bench)
 
         display = summary.copy()
         for col in (
@@ -194,6 +197,7 @@ def cmd_inflation(args: argparse.Namespace) -> int:
             PARQUET_DIR.mkdir(parents=True, exist_ok=True)
             preds.to_parquet(PARQUET_DIR / "inflation_backtest.parquet", index=False)
             summary.to_parquet(PARQUET_DIR / "inflation_summary.parquet", index=False)
+            subperiods.to_parquet(PARQUET_DIR / "inflation_subperiods.parquet", index=False)
             if args.live:
                 store.save_nowcast(
                     "cpi_yoy",
@@ -227,6 +231,7 @@ def cmd_gdp(args: argparse.Namespace) -> int:
         else:
             bench = run_benchmark_backtest(store, targets=("ins_gdp_qoq_sa", "ins_gdp_yoy_sa"))
         summary = summarize_gdp_vs_benchmarks(preds, bench)
+        subperiods = summarize_gdp_subperiods(preds, bench)
 
         display = summary.copy()
         for col in (
@@ -274,6 +279,7 @@ def cmd_gdp(args: argparse.Namespace) -> int:
             PARQUET_DIR.mkdir(parents=True, exist_ok=True)
             preds.to_parquet(PARQUET_DIR / "gdp_backtest.parquet", index=False)
             summary.to_parquet(PARQUET_DIR / "gdp_summary.parquet", index=False)
+            subperiods.to_parquet(PARQUET_DIR / "gdp_subperiods.parquet", index=False)
             if args.live:
                 store.save_nowcast(
                     "gdp_qoq_sa",

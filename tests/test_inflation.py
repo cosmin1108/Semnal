@@ -2,6 +2,7 @@ from datetime import date
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from semnal.backtest import simulated_as_of
 from semnal.models import (
@@ -212,3 +213,14 @@ def test_bottom_up_cpi_forecast_backtest_and_explain():
     assert prev.origin == date(2026, 6, 23)
     assert set(comp_df["component"]) == set(CPI_COMPONENTS)
     assert intervals["ins_cpi_yoy"][0] < curr.cpi_yoy < intervals["ins_cpi_yoy"][1]
+    reconciled = float(
+        comp_df["move_7d_yoy_pp"].sum() + comp_df["prev_ins_surprise_yoy_pp"].iloc[0]
+    )
+    assert reconciled == pytest.approx(curr.cpi_yoy - prev.cpi_yoy, abs=1e-4)
+
+
+def test_shock_panel_respects_announced_date():
+    before = build_monthly_shock_panel("2025-01-01", "2025-09-01", as_of_date=date(2025, 2, 1))
+    after = build_monthly_shock_panel("2025-01-01", "2025-09-01", as_of_date=date(2025, 3, 5))
+    assert before.loc[pd.Timestamp("2025-07-01"), "energy_tax_wedge_pp"] == 0.0
+    assert after.loc[pd.Timestamp("2025-07-01"), "energy_tax_wedge_pp"] > 20.0

@@ -1,4 +1,4 @@
-# Raport Etapa 2 — Audit Vintage & Benchmark Suite
+# Audit Vintage & Benchmark Suite (2016–2026)
 
 Generat din `data/semnal.duckdb` cu `semnal benchmark --save` și `semnal audit`.
 Toate estimările folosesc strict `store.as_of(...)` la orizonturile `T-30`, `T-14`, `T-7` și `T-2` zile înaintea comunicatului INS.

@@ -56,12 +56,15 @@ MEASURE_PRIORS: dict[tuple[str, str], ShockSpec] = {
     ("fuel_excise_step2", "fuel"): ShockSpec(2.50, False, "OG 25/2017 excise step 2"),
     # 2021-01..2026-04: electricity & gas liberalization / cap regime switches
     ("electricity_household_liberalization", "energy"): ShockSpec(
-        0.0, True, "2021 electricity liberalization"
+        6.0, True, "2021 electricity liberalization (ANRE 2020-06-29)"
     ),
     ("energy_cap_compensation_start", "energy"): ShockSpec(0.0, True, "OUG 118/2021 cap"),
     ("energy_tiered_price_cap", "energy"): ShockSpec(0.0, True, "OUG 27/2022 tiered cap"),
+    ("energy_cap_revision_law357", "energy"): ShockSpec(
+        -6.0, True, "Law 357/2022 electricity cap revision"
+    ),
     ("electricity_price_cap_expiry", "energy"): ShockSpec(
-        0.0, True, "OUG 6/2025 electricity cap expiry"
+        28.0, True, "OUG 6/2025 electricity cap expiry (market ~1.45 vs 0.68-0.80 cap)"
     ),
     ("gas_regulated_formula_transition", "energy"): ShockSpec(
         0.0, True, "OUG 12/2026 gas transition"
@@ -117,6 +120,7 @@ def load_calendar(path: Path = DEFAULT_CALENDAR_PATH) -> pd.DataFrame:
     if df.empty:
         return df
     df["effective_date"] = pd.to_datetime(df["effective_date"]).dt.date
+    df["announced_date"] = pd.to_datetime(df["announced_date"]).dt.date
     df["month"] = pd.to_datetime(df["effective_date"]).dt.to_period("M").dt.to_timestamp()
     df["verified"] = df["verified"].astype(str).str.lower().eq("true")
     return df[df["verified"]].copy()
@@ -126,8 +130,9 @@ def build_monthly_shock_panel(
     start: str | date = "2015-01-01",
     end: str | date = "2027-12-01",
     calendar_path: Path = DEFAULT_CALENDAR_PATH,
+    as_of_date: date | None = None,
 ) -> pd.DataFrame:
-    """Return monthly fiscal/admin shock priors indexed by month start for all 5 CPI components."""
+    """Return monthly fiscal/admin shock priors visible on `as_of_date`."""
     months = pd.date_range(start=start, end=end, freq="MS")
     panel = pd.DataFrame(index=months)
     for comp in CPI_COMPONENTS:
@@ -135,6 +140,8 @@ def build_monthly_shock_panel(
         panel[f"{comp}_admin_regime"] = 0.0
 
     cal = load_calendar(calendar_path)
+    if as_of_date is not None and not cal.empty:
+        cal = cal[cal["announced_date"] <= as_of_date].copy()
     for row in cal.itertuples(index=False):
         m = pd.Timestamp(row.month)
         if m not in panel.index:

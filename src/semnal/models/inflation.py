@@ -279,7 +279,7 @@ class ComponentSpec:
 COMPONENT_SPECS: dict[str, ComponentSpec] = {
     "fuels": ComponentSpec(
         features=("ec_oil_mom", "ec_oil_mom_lag1", "brent_ron_mom", "brent_ron_mom_lag1"),
-        alpha=2.0,
+        alpha=0.5,
     ),
     "food": ComponentSpec(
         features=(
@@ -289,12 +289,13 @@ COMPONENT_SPECS: dict[str, ComponentSpec] = {
             "fao_mom_lag1",
             "fao_mom_lag2",
             "eur_mom",
+            "ec_oil_mom",
             "sin1",
             "cos1",
             "sin2",
             "cos2",
         ),
-        alpha=10.0,
+        alpha=6.0,
         downweight_admin=True,
     ),
     "nonfood_core": ComponentSpec(
@@ -305,10 +306,11 @@ COMPONENT_SPECS: dict[str, ComponentSpec] = {
             "pe_ind",
             "eur_mom",
             "eur_mom_lag1",
+            "ec_oil_mom",
             "sin1",
             "cos1",
         ),
-        alpha=12.0,
+        alpha=8.0,
         downweight_admin=True,
     ),
     "services": ComponentSpec(
@@ -427,7 +429,7 @@ def nowcast_cpi_at_origin(
     """Produce a vintage-safe bottom-up CPI forecast for `target_period` as of `origin`."""
     target_ts = pd.Timestamp(target_period)
     if shock_panel is None:
-        shock_panel = build_monthly_shock_panel("2015-01-01", "2027-12-01")
+        shock_panel = build_monthly_shock_panel("2015-01-01", "2027-12-01", as_of_date=origin)
 
     comp_df, norm_weights = _derive_component_history(cache, origin)
     published_mask = comp_df["headline_mom"].notna() & (comp_df.index < target_ts)
@@ -554,7 +556,6 @@ def run_inflation_backtest(
 ) -> pd.DataFrame:
     """Run rolling-origin bottom-up CPI backtest across 2016-2026 at T-30/14/7/2."""
     cache = VintageCache(store)
-    shock_panel = build_monthly_shock_panel("2015-01-01", "2027-12-01")
     sched = release_schedule(store, "ins_cpi_yoy")
     yoy_latest = store.latest("ins_cpi_yoy")
     mom_latest = store.latest("ins_cpi_mom")
@@ -573,6 +574,7 @@ def run_inflation_backtest(
             if len(cpi_hist) < min_train_obs:
                 continue
 
+            shock_panel = build_monthly_shock_panel("2015-01-01", "2027-12-01", as_of_date=origin)
             fcst = nowcast_cpi_at_origin(cache, target_p, origin, shock_panel=shock_panel)
             for tid, fval, aval in (
                 ("ins_cpi_mom", fcst.cpi_mom, mom_actual),
@@ -667,6 +669,64 @@ def summarize_inflation_vs_benchmarks(
     )
 
 
+def summarize_inflation_subperiods(
+    inf_preds: pd.DataFrame, bench_preds: pd.DataFrame, *, horizon_days: int = 7
+) -> pd.DataFrame:
+    """Compare CPI accuracy across normal months vs fiscal/energy shock months."""
+    shock_panel = build_monthly_shock_panel("2015-01-01", "2027-12-01")
+    adm_cols = [c for c in shock_panel.columns if c.endswith("_admin_regime")]
+    wedge_cols = [c for c in shock_panel.columns if c.endswith("_tax_wedge_pp")]
+    is_cal_shock = (shock_panel[adm_cols].max(axis=1) > 0.5) | (
+        shock_panel[wedge_cols].abs().sum(axis=1) >= 1.0
+    )
+    shock_months = set(shock_panel.index[is_cal_shock])
+
+    rows: list[dict[str, object]] = []
+    for tid in ("ins_cpi_yoy", "ins_cpi_mom"):
+        m_sub = inf_preds[
+            (inf_preds["target_id"] == tid) & (inf_preds["horizon_days"] == horizon_days)
+        ].copy()
+        b_sub = bench_preds[
+            (bench_preds["target_id"] == tid)
+            & (bench_preds["eval_target"] == "first_release")
+            & (bench_preds["horizon_days"] == horizon_days)
+            & (bench_preds["model"] == "random_walk")
+        ]
+        merged = m_sub.merge(
+            b_sub[["period", "error"]].rename(columns={"error": "rw_error"}),
+            on="period",
+            how="inner",
+        )
+        if merged.empty:
+            continue
+        p_ts = pd.to_datetime(merged["period"])
+        is_shock = p_ts.isin(shock_months) | (p_ts.dt.year == 2022)
+        masks = [
+            ("all", "Toată perioada (2016–2026)", pd.Series(True, index=merged.index)),
+            ("normal", "Luni normale (fără șocuri fiscale)", ~is_shock),
+            ("shocks", "Luni cu șocuri fiscale / energie", is_shock),
+        ]
+        for code, label, mask in masks:
+            part = merged[mask]
+            if part.empty:
+                continue
+            em = part["error"].to_numpy(dtype=float)
+            erw = part["rw_error"].to_numpy(dtype=float)
+            rows.append(
+                {
+                    "target_id": tid,
+                    "subperiod": code,
+                    "label": label,
+                    "n_obs": len(part),
+                    "rmse": rmse(em),
+                    "mae": float(np.nanmean(np.abs(em))),
+                    "rw_rmse": rmse(erw),
+                    "rel_rmse_vs_rw": relative_rmse(em, erw),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
 def explain_nowcast_move(
     store: VintageStore,
     target_period: date | None = None,
@@ -674,25 +734,32 @@ def explain_nowcast_move(
     lookback_days: int = 7,
     backtest_preds: pd.DataFrame | None = None,
 ) -> tuple[InflationForecast, InflationForecast, pd.DataFrame, dict[str, tuple[float, float]]]:
-    """Produce live CPI nowcast, compare to `lookback_days` earlier, and calibrate intervals."""
+    """Produce live CPI nowcast, reconcile 7-day MoM & YoY moves cleanly, and calibrate bands."""
     origin = as_of_date or date.today()
+    prev_origin = origin - timedelta(days=lookback_days)
     cache = VintageCache(store)
-    shock_panel = build_monthly_shock_panel("2015-01-01", "2027-12-01")
+    shock_curr = build_monthly_shock_panel("2015-01-01", "2027-12-01", as_of_date=origin)
+    shock_prev = build_monthly_shock_panel("2015-01-01", "2027-12-01", as_of_date=prev_origin)
 
     cpi_hist = cache.as_of("ins_cpi_mom", origin)
     if target_period is None:
         last_rel = cpi_hist.index.max()
         target_period = (last_rel + pd.DateOffset(months=1)).date()
 
-    curr = nowcast_cpi_at_origin(cache, target_period, origin, shock_panel=shock_panel)
-    prev = nowcast_cpi_at_origin(
-        cache, target_period, origin - timedelta(days=lookback_days), shock_panel=shock_panel
-    )
+    curr = nowcast_cpi_at_origin(cache, target_period, origin, shock_panel=shock_curr)
+    prev = nowcast_cpi_at_origin(cache, target_period, prev_origin, shock_panel=shock_prev)
+
+    # Reconcile total 7-day YoY move = target-month MoM revision scaled to YoY + prior INS surprise
+    yoy_scale = (1.0 + curr.cpi_yoy / 100.0) / max(1e-6, 1.0 + curr.cpi_mom / 100.0)
+    mom_move_tot = curr.cpi_mom - prev.cpi_mom
+    yoy_from_target_mom = yoy_scale * mom_move_tot
+    prev_ins_surprise_yoy = (curr.cpi_yoy - prev.cpi_yoy) - yoy_from_target_mom
 
     comp_rows = []
     for comp in CPI_COMPONENTS:
         c_curr = curr.contributions_mom[comp]
         c_prev = prev.contributions_mom[comp]
+        m_diff = c_curr - c_prev
         comp_rows.append(
             {
                 "component": comp,
@@ -701,7 +768,9 @@ def explain_nowcast_move(
                 "tax_prior_pp": curr.prior_pp[comp],
                 "contrib_mom_pp": c_curr,
                 "prev_contrib_pp": c_prev,
-                "move_7d_pp": c_curr - c_prev,
+                "move_7d_pp": m_diff,
+                "move_7d_yoy_pp": yoy_scale * m_diff,
+                "prev_ins_surprise_yoy_pp": prev_ins_surprise_yoy,
             }
         )
     comp_table = pd.DataFrame(comp_rows)

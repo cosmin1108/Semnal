@@ -1,26 +1,38 @@
-"""Static site and shareable card generator for Semnal.
+"""Static site and shareable SVG/PNG card generator for Semnal.
 
 Reads exported Parquet files (`data/parquet/`), the local `VintageStore`, and the fiscal
 calendar to generate a self-contained static website in `site/` (zero external JS deps)
-with interactive nowcast charts, HTML component & Kalman news breakdowns, readable
-out-of-sample accuracy tables, open-data CSV exports, and LinkedIn-ready SVG cards.
+with OpenGraph metadata, author section, PNG + SVG LinkedIn cards, interactive nowcast
+charts, reconciled 7-day move breakdowns, compact accuracy tables, and live tracking.
 """
 
 from __future__ import annotations
 
 import html
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import resvg_py
 
+from semnal.backtest import audit_vintages
+from semnal.backtest.audit import period_end
 from semnal.config import CALENDAR_PATH, DB_PATH, PARQUET_DIR, REPO_ROOT
-from semnal.models import explain_nowcast_move, nowcast_latest_gdp
+from semnal.models import (
+    explain_nowcast_move,
+    nowcast_latest_gdp,
+    summarize_gdp_subperiods,
+    summarize_inflation_subperiods,
+)
 from semnal.storage import VintageStore
 
 DEFAULT_SITE_DIR = REPO_ROOT / "site"
+SITE_URL = "https://cosmin1108.github.io/Semnal/"
+AUTHOR_NAME = "Dinu Andrei Cosmin"
+AUTHOR_LINKEDIN = "https://www.linkedin.com/in/dinuandreicosmin/"
+AUTHOR_GITHUB = "https://github.com/cosmin1108/Semnal"
 
 _MONTHS_RO = (
     "",
@@ -64,7 +76,9 @@ _COMP_RO = {
 
 _SERIES_RO = {
     "ins_retail_trade": "Comerț cu amănuntul (SA)",
+    "ins_retail_mom_sa": "Comerț cu amănuntul (comunicat INS)",
     "ins_industrial_production": "Producție industrială (SA)",
+    "ins_ip_mom_sa": "Producție industrială (comunicat INS)",
     "ins_retail_nonfood": "Comerț nealimentar (SA)",
     "ins_construction": "Lucrări de construcții (SA)",
     "ins_exports_sa": "Exporturi bunuri (SA)",
@@ -98,7 +112,8 @@ _EVAL_RO = {
 
 _MODEL_RO = {
     "bottom_up_ridge": "Ridge 5 componente",
-    "gdp_ensemble": "Ansamblu Semnal",
+    "gdp_ensemble": "Ansamblu Semnal (1/MSE²)",
+    "gdp_equal": "Ansamblu ponderi egale",
     "bridge": "Bridge",
     "dfm": "DFM Kalman",
     "midas": "Almon MIDAS",
@@ -131,6 +146,10 @@ def _fmt_date_ro(val: object) -> str:
     return f"{d.day} {_MONTHS_SHORT_RO[d.month]} {d.year}"
 
 
+def _abbr(term: str, tip: str) -> str:
+    return f'<abbr title="{html.escape(tip)}">{html.escape(term)}</abbr>'
+
+
 def _svg_line_chart(
     chart_id: str,
     labels_short: list[str],
@@ -143,9 +162,9 @@ def _svg_line_chart(
     unit: str = "%",
     accent: str = "#0f766e",
     width: int = 640,
-    height: int = 250,
+    height: int = 248,
 ) -> str:
-    """Render an interactive inline SVG line chart with 80% fan band and hover targets."""
+    """Render an interactive inline SVG chart with gradient fill and hover targets."""
     pad_l, pad_r, pad_t, pad_b = 50, 18, 18, 34
     cw = width - pad_l - pad_r
     ch = height - pad_t - pad_b
@@ -154,11 +173,9 @@ def _svg_line_chart(
     all_vals.extend([v for v in forecast if np.isfinite(v)])
     all_vals.extend([v for v in lo80 if np.isfinite(v)])
     all_vals.extend([v for v in hi80 if np.isfinite(v)])
-    y_min = min(all_vals)
-    y_max = max(all_vals)
+    y_min, y_max = min(all_vals), max(all_vals)
     margin = max(0.4, (y_max - y_min) * 0.14)
     y_lo, y_hi = y_min - margin, y_max + margin
-
     n = max(1, len(labels_short))
 
     def x_pos(i: int) -> float:
@@ -192,12 +209,11 @@ def _svg_line_chart(
         for i in range(n - 1, -1, -1)
         if np.isfinite(lo80[i])
     ]
-    band_poly = ""
-    if upper_pts and lower_pts:
-        band_poly = (
-            f'<polygon points="{" ".join(upper_pts + lower_pts)}" '
-            f'fill="{accent}" fill-opacity="0.11"/>'
-        )
+    band_poly = (
+        f'<polygon points="{" ".join(upper_pts + lower_pts)}" fill="{accent}" fill-opacity="0.11"/>'
+        if upper_pts and lower_pts
+        else ""
+    )
 
     base_y = pad_t + ch
     area_pts = (
@@ -299,16 +315,16 @@ def _html_div_rows(
     unit: str = "pp",
     empty_msg: str = "Fără modificări semnificative în ultimele 7 zile.",
 ) -> str:
-    """Render crisp, unclipped HTML diverging bar rows around a central 0 axis."""
+    """Render diverging bars scaled tightly to observed magnitudes."""
     if not items:
         return f'<p class="empty-note">{html.escape(empty_msg)}</p>'
 
-    max_abs = max(0.05, max(abs(v) for _, _, v in items))
+    max_abs = max(0.005, max(abs(v) for _, _, v in items) * 1.05)
     rows: list[str] = []
     for label, meta, val in items:
         pct = min(100.0, (abs(val) / max_abs) * 100.0)
-        is_pos = val > 0.0005
-        is_neg = val < -0.0005
+        is_pos = val > 0.0004
+        is_neg = val < -0.0004
         cls = "pos" if is_pos else ("neg" if is_neg else "flat")
         left_w = f"{pct:.1f}%" if is_neg else "0%"
         right_w = f"{pct:.1f}%" if is_pos else "0%"
@@ -344,8 +360,10 @@ def _render_social_card_svg(
     footer: str,
     accent: str = "#2dd4bf",
 ) -> str:
-    """Render a 1200x630 LinkedIn-ready SVG card with gradient canvas and inline bars."""
+    """Render a 1200x630 LinkedIn-ready SVG card with universal font fallbacks."""
     max_abs = max([0.05] + [abs(v) for _, _, v in detail_rows[:5]])
+    sans = "DejaVu Sans, Liberation Sans, Arial, Helvetica, sans-serif"
+    mono = "DejaVu Sans Mono, Liberation Mono, monospace"
     rows_svg = ""
     for i, (k, v, mag) in enumerate(detail_rows[:5]):
         y = 342 + i * 44
@@ -354,14 +372,14 @@ def _render_social_card_svg(
         rows_svg += (
             f'<rect x="64" y="{y - 25}" width="1072" height="36" rx="8" '
             'fill="#16294a" fill-opacity="0.9"/>'
-            f'<text x="84" y="{y}" font-family="Plus Jakarta Sans, Inter, sans-serif" '
-            f'font-size="19" fill="#e2e8f0">{html.escape(k)}</text>'
+            f'<text x="84" y="{y}" font-family="{sans}" '
+            f'font-size="18" fill="#e2e8f0">{html.escape(k)}</text>'
             f'<rect x="620" y="{y - 14}" width="210" height="8" rx="4" fill="#091529"/>'
             f'<rect x="620" y="{y - 14}" width="{max(4.0, bar_w):.1f}" height="8" rx="4" '
             f'fill="{bar_fill}"/>'
             f'<text x="1116" y="{y}" text-anchor="end" '
-            'font-family="JetBrains Mono, ui-monospace, monospace" font-size="19" '
-            f'font-weight="700" fill="#f8fafc">{html.escape(v)}</text>'
+            f'font-family="{mono}" font-size="18" font-weight="700" '
+            f'fill="#f8fafc">{html.escape(v)}</text>'
         )
 
     lines = [
@@ -376,35 +394,39 @@ def _render_social_card_svg(
         '  <rect width="1200" height="630" fill="url(#bgGrad)"/>',
         f'  <circle cx="1060" cy="110" r="190" fill="{accent}" fill-opacity="0.10"/>',
         '  <rect x="34" y="34" width="1132" height="562" rx="18"',
-        '        fill="#0d1d36" fill-opacity="0.86" stroke="#223b66" stroke-width="1.5"/>',
+        '        fill="#0d1d36" fill-opacity="0.88" stroke="#223b66" stroke-width="1.5"/>',
         f'  <rect x="34" y="34" width="1132" height="6" rx="3" fill="{accent}"/>',
-        '  <text x="64" y="84" font-family="Plus Jakarta Sans, Inter, sans-serif"',
-        f'        font-size="18" font-weight="800" fill="{accent}"',
-        f'        letter-spacing="1.6">SEMNAL • {html.escape(tag)}</text>',
-        '  <text x="64" y="130" font-family="Plus Jakarta Sans, Inter, sans-serif"',
-        f'        font-size="32" font-weight="700" fill="#f8fafc">'
-        f"{html.escape(headline)}</text>",
-        '  <text x="64" y="230" font-family="Plus Jakarta Sans, Inter, sans-serif"',
-        f'        font-size="78" font-weight="800" fill="#ffffff">'
-        f"{html.escape(main_val)}</text>",
-        '  <text x="64" y="264" font-family="Plus Jakarta Sans, Inter, sans-serif"',
-        f'        font-size="19" font-weight="600" fill="#94a3b8">'
-        f"{html.escape(main_unit)}</text>",
+        f'  <text x="64" y="84" font-family="{sans}" font-size="18" font-weight="700"',
+        f'        fill="{accent}" letter-spacing="1.4">SEMNAL • {html.escape(tag)}</text>',
+        f'  <text x="64" y="130" font-family="{sans}" font-size="30" font-weight="700"',
+        f'        fill="#f8fafc">{html.escape(headline)}</text>',
+        f'  <text x="64" y="230" font-family="{sans}" font-size="76" font-weight="800"',
+        f'        fill="#ffffff">{html.escape(main_val)}</text>',
+        f'  <text x="64" y="264" font-family="{sans}" font-size="18" font-weight="600"',
+        f'        fill="#94a3b8">{html.escape(main_unit)}</text>',
         '  <line x1="420" y1="164" x2="420" y2="276" stroke="#243b61" stroke-width="2"/>',
-        '  <text x="452" y="190" font-family="Plus Jakarta Sans, Inter, sans-serif"',
-        f'        font-size="22" font-weight="600" fill="#e2e8f0">'
-        f"{html.escape(sub_val)}</text>",
-        '  <text x="452" y="228" font-family="Plus Jakarta Sans, Inter, sans-serif"',
-        f'        font-size="21" font-weight="700" fill="{accent}">'
-        f"{html.escape(interval_txt)}</text>",
-        '  <text x="452" y="264" font-family="Plus Jakarta Sans, Inter, sans-serif"',
-        f'        font-size="19" fill="#cbd5e1">{html.escape(move_txt)}</text>',
+        f'  <text x="452" y="190" font-family="{sans}" font-size="21" font-weight="600"',
+        f'        fill="#e2e8f0">{html.escape(sub_val)}</text>',
+        f'  <text x="452" y="228" font-family="{sans}" font-size="20" font-weight="700"',
+        f'        fill="{accent}">{html.escape(interval_txt)}</text>',
+        f'  <text x="452" y="264" font-family="{sans}" font-size="18"',
+        f'        fill="#cbd5e1">{html.escape(move_txt)}</text>',
         f"  {rows_svg}",
-        '  <text x="64" y="574" font-family="Plus Jakarta Sans, Inter, sans-serif"',
-        f'        font-size="17" fill="#64748b">{html.escape(footer)}</text>',
+        f'  <text x="64" y="574" font-family="{sans}" font-size="16"',
+        f'        fill="#64748b">{html.escape(footer)}</text>',
         "</svg>",
     ]
     return "\n".join(lines) + "\n"
+
+
+def _write_card_svg_and_png(cards_dir: Path, stem: str, svg_text: str) -> None:
+    (cards_dir / f"{stem}.svg").write_text(svg_text, encoding="utf-8")
+    png_bytes = resvg_py.svg_to_bytes(
+        svg_string=svg_text,
+        sans_serif_family="DejaVu Sans",
+        monospace_family="DejaVu Sans Mono",
+    )
+    (cards_dir / f"{stem}.png").write_bytes(png_bytes)
 
 
 def _badge_rel(val: object) -> str:
@@ -412,18 +434,18 @@ def _badge_rel(val: object) -> str:
         return "-"
     num = float(val)
     txt = f"{num:.3f}×"
-    if num < 1.0:
-        return f'<span class="badge-good">{txt}</span>'
-    return f'<span class="badge-warn">{txt}</span>'
+    return (
+        f'<span class="badge-good">{txt}</span>'
+        if num < 1.0
+        else f'<span class="badge-warn">{txt}</span>'
+    )
 
 
 def _badge_dm(val: object) -> str:
     if pd.isna(val):
         return "-"
     num = float(val)
-    if num < 0.05:
-        return f'<span class="badge-good">{num:.3f} ★</span>'
-    return f"{num:.3f}"
+    return f'<span class="badge-good">{num:.3f} ★</span>' if num < 0.05 else f"{num:.3f}"
 
 
 def _df_html_table(
@@ -434,7 +456,7 @@ def _df_html_table(
     row_attrs: list[str] | None = None,
     table_id: str = "",
 ) -> str:
-    ths = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
+    ths = "".join(f"<th>{h}</th>" for h in headers)
     trs: list[str] = []
     hi = highlight_rows or set()
     for idx, cells in enumerate(rows_html):
@@ -449,54 +471,134 @@ def _df_html_table(
     )
 
 
-def _metric_summary_cards(inf_sum: pd.DataFrame, gdp_sum: pd.DataFrame) -> str:
+def _live_scoreboard_html(
+    store: VintageStore,
+    nowcasts_df: pd.DataFrame,
+    cpi_period: date,
+    gdp_period: date,
+    origin: date,
+) -> str:
+    """Build the INS release countdown + timestamped 'Semnal vs. INS' verification section."""
+    next_cpi_est = period_end(cpi_period, "M") + timedelta(days=12)
+    next_gdp_est = period_end(gdp_period, "Q") + timedelta(days=45)
+    cpi_days = (next_cpi_est - origin).days
+    gdp_days = (next_gdp_est - origin).days
+
+    countdown = (
+        '<div class="grid-2" style="margin-bottom:18px;">'
+        '<div class="mini-banner banner-ipc">'
+        '<div class="banner-k">Următorul comunicat INS · Inflație IPC</div>'
+        f'<div class="banner-v">~{_fmt_date_ro(next_cpi_est)} '
+        f'<span>({max(0, cpi_days)} zile rămase)</span></div>'
+        f'<div class="banner-s">Referință: <strong>{_fmt_month_ro(cpi_period)}</strong> · '
+        'După publicare, estimarea salvată va fi comparată automat cu cifra INS.</div>'
+        "</div>"
+        '<div class="mini-banner banner-gdp">'
+        '<div class="banner-k">Următorul comunicat INS · PIB Semnal</div>'
+        f'<div class="banner-v">~{_fmt_date_ro(next_gdp_est)} '
+        f'<span>({max(0, gdp_days)} zile rămase)</span></div>'
+        f'<div class="banner-s">Referință: <strong>{_fmt_quarter_ro(gdp_period)}</strong> · '
+        'Estimarea este etichetată <em>Experimental</em> și va fi verificată public '
+        'la comunicat.</div>'
+        "</div></div>"
+    )
+
+    # Match timestamped live nowcasts against realized INS prints strictly <= origin
+    series_map = {
+        "cpi_yoy": "ins_cpi_yoy",
+        "cpi_mom": "ins_cpi_mom",
+        "gdp_qoq_sa": "ins_gdp_qoq_sa",
+        "gdp_yoy_sa": "ins_gdp_yoy_sa",
+    }
+    matched_cards: list[str] = []
+    if not nowcasts_df.empty:
+        latest_per_target = nowcasts_df.sort_values("made_at").drop_duplicates(
+            subset=["target_id", "period"], keep="last"
+        )
+        for _, r in latest_per_target.iterrows():
+            tid = str(r["target_id"])
+            ins_sid = series_map.get(tid)
+            if not ins_sid:
+                continue
+            p_dt = _to_date(r["period"])
+            ser = store.latest(ins_sid)
+            p_ts = pd.Timestamp(p_dt)
+            if p_ts not in ser.index:
+                continue
+            actual = float(ser.loc[p_ts])
+            est = float(r["value"])
+            err = est - actual
+            p_lbl = _fmt_quarter_ro(p_dt) if "gdp" in tid else _fmt_month_ro(p_dt)
+            matched_cards.append(
+                '<div class="kpi-mini">'
+                f'<div class="kpi-mini-k">{html.escape(_TARGET_RO.get(tid, tid))} · '
+                f'{html.escape(p_lbl)}</div>'
+                f'<div class="kpi-mini-v">Semnal {est:.2f}% vs. INS {actual:.2f}%</div>'
+                f'<div class="kpi-mini-s">Diferență: <strong>{err:+.2f} pp</strong> · '
+                f'Salvat la {_fmt_date_ro(r["made_at"])}</div>'
+                "</div>"
+            )
+
+    verdict_html = (
+        '<div class="grid-2" style="margin-bottom:18px;">' + "".join(matched_cards[:4]) + "</div>"
+        if matched_cards
+        else (
+            '<div class="callout-wait">'
+            '<strong>Verificare live „Semnal vs. INS”:</strong> Sistemul de arhivare live '
+            f'cu marcaj de timp a fost activat pe <strong>{_fmt_date_ro(origin)}</strong>. '
+            f'Primele estimări salvate (pentru <strong>{_fmt_month_ro(cpi_period)}</strong> '
+            f'și <strong>{_fmt_quarter_ro(gdp_period)}</strong>) așteaptă comunicatele INS '
+            'din ianuarie și februarie; până atunci, acuratețea de mai jos provine din '
+            '<strong>backtest istoric simulat</strong>.'
+            "</div>"
+        )
+    )
+    return countdown + verdict_html
+
+
+def _accuracy_summary_cards(
+    inf_sum: pd.DataFrame,
+    gdp_subperiods: pd.DataFrame,
+) -> str:
     cards: list[str] = []
     for tid, label in (
-        ("ins_cpi_yoy", "Inflație anuală (T-7 zile)"),
-        ("ins_cpi_mom", "Inflație lunară (T-7 zile)"),
+        ("ins_cpi_yoy", "Backtest Inflație anuală (T-7)"),
+        ("ins_cpi_mom", "Backtest Inflație lunară (T-7)"),
     ):
         sub = inf_sum[(inf_sum["target_id"] == tid) & (inf_sum["horizon_days"] == 7)]
         if sub.empty:
             continue
         r = sub.iloc[0]
-        rel = float(r["rel_rmse_vs_rw"])
-        pct_gain = (1.0 - rel) * 100.0
-        gain_txt = (
-            f"Cu {pct_gain:.0f}% eroare mai mică vs. Random Walk"
-            if pct_gain > 0
-            else f"{rel:.2f}× față de Random Walk"
-        )
+        pct_gain = (1.0 - float(r["rel_rmse_vs_rw"])) * 100.0
         cards.append(
             '<div class="kpi-mini">'
             f'<div class="kpi-mini-k">{label}</div>'
             f'<div class="kpi-mini-v">{float(r["rmse"]):.2f} pp '
-            '<span>RMSE</span></div>'
-            f'<div class="kpi-mini-s">{gain_txt} · Acoperire 80%: '
-            f'{float(r["cov_80"]) * 100:.0f}%</div>'
+            f'<span>RMSE (MAE {float(r["mae"]):.2f})</span></div>'
+            f'<div class="kpi-mini-s">Cu {pct_gain:.0f}% eroare mai mică vs. Random Walk · '
+            f'Acoperire 80%: {float(r["cov_80"]) * 100:.0f}%</div>'
             "</div>"
         )
 
-    gsub = gdp_sum[
-        (gdp_sum["target_id"] == "ins_gdp_qoq_sa")
-        & (gdp_sum["eval_target"] == "first_release")
-        & (gdp_sum["horizon_days"] == 7)
-        & (gdp_sum["model"] == "gdp_ensemble")
-    ]
+    gsub = (
+        gdp_subperiods[
+            (gdp_subperiods["target_id"] == "ins_gdp_qoq_sa")
+            & (gdp_subperiods["subperiod"] == "ex_covid")
+            & (gdp_subperiods["model"] == "gdp_equal")
+        ]
+        if not gdp_subperiods.empty
+        else pd.DataFrame()
+    )
     if not gsub.empty:
         r = gsub.iloc[0]
-        rel = float(r["rel_rmse_vs_rw"])
-        pct_gain = (1.0 - rel) * 100.0
-        gain_txt = (
-            f"Cu {pct_gain:.0f}% eroare mai mică vs. Random Walk"
-            if pct_gain > 0
-            else f"{rel:.2f}× față de Random Walk"
-        )
+        rel_hm = float(r["rel_rmse_vs_hm"])
         cards.append(
-            '<div class="kpi-mini">'
-            '<div class="kpi-mini-k">PIB trimestrial Ansamblu (T-7 zile)</div>'
-            f'<div class="kpi-mini-v">{float(r["rmse"]):.2f} pp <span>RMSE</span></div>'
-            f'<div class="kpi-mini-s">{gain_txt} · Acoperire 80%: '
-            f'{float(r["cov_80"]) * 100:.0f}%</div>'
+            '<div class="kpi-mini kpi-exp">'
+            '<div class="kpi-mini-k">Backtest PIB t/t Excl. COVID (Experimental)</div>'
+            f'<div class="kpi-mini-v">{float(r["rmse"]):.2f} pp '
+            f'<span>RMSE (Medie ist. {float(r["hist_mean_rmse"]):.2f})</span></div>'
+            f'<div class="kpi-mini-s">{rel_hm:.3f}× vs. Media istorică '
+            f'(p = {float(r["dm_p_vs_hm"]):.2f}) · Câștig încă modest față de medie</div>'
             "</div>"
         )
     return '<div class="grid-3">' + "".join(cards) + "</div>"
@@ -510,20 +612,21 @@ def build_site(
     out_dir: Path = DEFAULT_SITE_DIR,
     as_of_date: date | None = None,
 ) -> Path:
-    """Build the complete static site (`index.html`, SVG cards, CSV open-data exports)."""
+    """Build the complete static site (`index.html`, SVG + PNG cards, CSV open-data exports)."""
     origin = as_of_date or date.today()
     out_dir.mkdir(parents=True, exist_ok=True)
     cards_dir = out_dir / "cards"
     data_dir = out_dir / "data"
     cards_dir.mkdir(parents=True, exist_ok=True)
     data_dir.mkdir(parents=True, exist_ok=True)
-
     (out_dir / ".nojekyll").write_text("", encoding="utf-8")
 
     inf_bt = pd.read_parquet(parquet_dir / "inflation_backtest.parquet")
     inf_sum = pd.read_parquet(parquet_dir / "inflation_summary.parquet")
     gdp_bt = pd.read_parquet(parquet_dir / "gdp_backtest.parquet")
     gdp_sum = pd.read_parquet(parquet_dir / "gdp_summary.parquet")
+    bench_path = parquet_dir / "benchmark_predictions.parquet"
+    bench_preds = pd.read_parquet(bench_path) if bench_path.exists() else pd.DataFrame()
     nowcasts_df = (
         pd.read_parquet(parquet_dir / "nowcasts.parquet")
         if (parquet_dir / "nowcasts.parquet").exists()
@@ -541,6 +644,27 @@ def build_site(
         last_gdp_qoq = float(store.latest("ins_gdp_qoq_sa").iloc[-1])
         n_series = int(store.con.execute("SELECT count(*) FROM series").fetchone()[0])
         n_obs = int(store.con.execute("SELECT count(*) FROM observations").fetchone()[0])
+        aud = audit_vintages(store)
+        regime_counts = aud["vintage_regime"].value_counts().to_dict()
+        live_board_html = _live_scoreboard_html(
+            store, nowcasts_df, cpi_curr.period, gdp_fcst.period, origin
+        )
+
+    inf_sub_path = parquet_dir / "inflation_subperiods.parquet"
+    if inf_sub_path.exists():
+        inf_subperiods = pd.read_parquet(inf_sub_path)
+    elif not bench_preds.empty:
+        inf_subperiods = summarize_inflation_subperiods(inf_bt, bench_preds)
+    else:
+        inf_subperiods = pd.DataFrame()
+
+    gdp_sub_path = parquet_dir / "gdp_subperiods.parquet"
+    if gdp_sub_path.exists():
+        gdp_subperiods = pd.read_parquet(gdp_sub_path)
+    elif not bench_preds.empty:
+        gdp_subperiods = summarize_gdp_subperiods(gdp_bt, bench_preds)
+    else:
+        gdp_subperiods = pd.DataFrame()
 
     inf_bt.to_csv(data_dir / "inflation_backtest.csv", index=False)
     gdp_bt.to_csv(data_dir / "gdp_backtest.csv", index=False)
@@ -598,16 +722,38 @@ def build_site(
             for _, r in cpi_comp_df.iterrows()
         ]
     )
-    cpi_move_html = _html_div_rows(
-        [
-            (
-                _COMP_RO.get(r["component"], r["component"]),
-                "",
-                float(r["move_7d_pp"]),
-            )
-            for _, r in cpi_comp_df.iterrows()
-        ]
+
+    # Reconciled 7-day YoY move breakdown (exact sum == cpi_curr.cpi_yoy - cpi_prev.cpi_yoy)
+    yoy_scale = (1.0 + cpi_curr.cpi_yoy / 100.0) / max(1e-6, 1.0 + cpi_curr.cpi_mom / 100.0)
+    move_yoy_col = (
+        cpi_comp_df["move_7d_yoy_pp"]
+        if "move_7d_yoy_pp" in cpi_comp_df.columns
+        else cpi_comp_df["move_7d_pp"] * yoy_scale
     )
+    prev_surp = (
+        float(cpi_comp_df["prev_ins_surprise_yoy_pp"].iloc[0])
+        if "prev_ins_surprise_yoy_pp" in cpi_comp_df.columns and not cpi_comp_df.empty
+        else (cpi_curr.cpi_yoy - cpi_prev.cpi_yoy) - float(move_yoy_col.sum())
+    )
+    cpi_move_items: list[tuple[str, str, float]] = [
+        (
+            _COMP_RO.get(r["component"], r["component"]),
+            f"luna curentă ({float(r['move_7d_pp']):+.3f} m/m)",
+            float(move_yoy_col.iloc[idx]),
+        )
+        for idx, (_, r) in enumerate(cpi_comp_df.iterrows())
+    ]
+    if abs(prev_surp) >= 0.005:
+        cpi_move_items.insert(
+            0,
+            (
+                f"Comunicat INS ({_fmt_month_ro(cpi_curr.last_cpi_period, short=True)})",
+                "surpriză față de estimarea acum 7 zile",
+                prev_surp,
+            ),
+        )
+    cpi_move_html = _html_div_rows(cpi_move_items)
+
     gdp_news_html = _html_div_rows(
         [
             (
@@ -645,15 +791,17 @@ def build_site(
     cpi_sub = (
         f"Ritm lunar: {cpi_curr.cpi_mom:+.2f}% | Ultimul INS ({cpi_last_ro}): {last_cpi_yoy:.2f}%"
     )
-    (cards_dir / "cpi_card.svg").write_text(
+    _write_card_svg_and_png(
+        cards_dir,
+        "cpi_card",
         _render_social_card_svg(
             tag=f"NOWCAST INFLAȚIE • {cpi_period_ro.upper()}",
             headline=f"Estimare IPC anual (calculată la {_fmt_date_ro(cpi_curr.origin)})",
             main_val=f"{cpi_curr.cpi_yoy:.2f}%",
             main_unit="ritm anual (an/an)",
             sub_val=cpi_sub,
-            interval_txt=f"Interval plauzibil 80%: {lo_y:.2f}% – {hi_y:.2f}%",
-            move_txt=f"Schimbare pe 7 zile: {cpi_move_7d:+.2f} pp",
+            interval_txt=f"Interval empiric 80%: {lo_y:.2f}% – {hi_y:.2f}%",
+            move_txt=f"Schimbare pe 7 zile (an/an): {cpi_move_7d:+.2f} pp",
             detail_rows=[
                 (
                     f"{_COMP_RO.get(r['component'], r['component'])} ({r['weight_pct']:.1f}%)",
@@ -662,10 +810,9 @@ def build_site(
                 )
                 for _, r in cpi_comp_df.iterrows()
             ],
-            footer="semnal.github.io • BNR, INS, Eurostat, CE, FAO, FRED • CC-BY 4.0",
+            footer=f"Semnal • {AUTHOR_NAME} • BNR, INS, Eurostat, CE, FAO, FRED • CC-BY 4.0",
             accent="#f59e0b",
         ),
-        encoding="utf-8",
     )
 
     mq = gdp_fcst.model_preds_qoq
@@ -680,14 +827,16 @@ def build_site(
     gdp_move_txt = (
         f"Bridge {mq['bridge']:+.2f}% · DFM {mq['dfm']:+.2f}% · MIDAS {mq['midas']:+.2f}%"
     )
-    (cards_dir / "gdp_card.svg").write_text(
+    _write_card_svg_and_png(
+        cards_dir,
+        "gdp_card",
         _render_social_card_svg(
-            tag=f"NOWCAST PIB • {gdp_period_ro.upper()}",
+            tag=f"NOWCAST PIB (EXPERIMENTAL) • {gdp_period_ro.upper()}",
             headline=f"Creștere PIB trimestrială t/t SA (la {_fmt_date_ro(gdp_fcst.origin)})",
             main_val=f"{gdp_fcst.qoq_sa:+.2f}%",
             main_unit="trimestrial ajustat sezonier",
             sub_val=gdp_sub,
-            interval_txt=f"Interval plauzibil 80% t/t: {lo_gq:+.2f}% – {hi_gq:+.2f}%",
+            interval_txt=f"Interval empiric 80% t/t: {lo_gq:+.2f}% – {hi_gq:+.2f}%",
             move_txt=gdp_move_txt,
             detail_rows=[
                 (
@@ -706,89 +855,144 @@ def build_site(
                     float(mq["midas"]),
                 ),
             ],
-            footer="semnal • Evaluat pe semnal INS și revizuit • CC-BY 4.0",
+            footer=f"Semnal • {AUTHOR_NAME} • Evaluat pe semnal INS și revizuit • CC-BY 4.0",
             accent="#38bdf8",
         ),
-        encoding="utf-8",
     )
 
-    inf_rows: list[list[str]] = []
-    for _, r in inf_sum.iterrows():
-        inf_rows.append(
+    # Compact default CPI accuracy table (T-7 + T-30 primary) + details for all horizons
+    inf_main_df = inf_sum[inf_sum["horizon_days"].isin([30, 7])]
+    def _build_inf_tbl(df: pd.DataFrame) -> str:
+        rows = [
             [
                 html.escape(_TARGET_RO.get(r["target_id"], str(r["target_id"]))),
                 f"T-{int(r['horizon_days'])} zile",
                 str(int(r["n_obs"])),
                 f"<strong>{float(r['rmse']):.3f} pp</strong>",
+                f"{float(r['mae']):.3f} pp",
                 f"{float(r['rw_rmse']):.3f} pp",
-                f"{float(r['ar1_rmse']):.3f} pp",
                 _badge_rel(r["rel_rmse_vs_rw"]),
                 _badge_dm(r["dm_p_vs_rw"]),
-                f"{float(r['cov_80']) * 100:.1f}%",
+                f"{float(r['cov_80']) * 100:.0f}%",
             ]
+            for _, r in df.iterrows()
+        ]
+        return _df_html_table(
+            [
+                "Indicator",
+                _abbr("Orizont", "Zile calendaristice înainte de comunicatul oficial INS"),
+                "Luni",
+                _abbr("RMSE", "Root Mean Squared Error — eroarea tipică în puncte procentuale"),
+                _abbr("MAE", "Mean Absolute Error — eroarea medie absolută"),
+                _abbr("Random Walk", "Prognoza naivă: ultima valoare publicată de INS"),
+                "Vs. RW",
+                _abbr("DM p", "Test Diebold-Mariano vs Random Walk (< 0.05 = semnificativ)"),
+                "Acop. 80%",
+            ],
+            rows,
         )
-    inf_html_tbl = _df_html_table(
+
+    inf_html_tbl = _build_inf_tbl(inf_main_df)
+    inf_full_tbl = _build_inf_tbl(inf_sum)
+
+    # Inflation subperiods table (normal months vs fiscal/energy shocks)
+    inf_sub_tbl = ""
+    if not inf_subperiods.empty:
+        srows = [
+            [
+                html.escape(_TARGET_RO.get(r["target_id"], str(r["target_id"]))),
+                html.escape(str(r["label"])),
+                str(int(r["n_obs"])),
+                f"<strong>{float(r['rmse']):.3f} pp</strong>",
+                f"{float(r['mae']):.3f} pp",
+                f"{float(r['rw_rmse']):.3f} pp",
+                _badge_rel(r["rel_rmse_vs_rw"]),
+            ]
+            for _, r in inf_subperiods.iterrows()
+        ]
+        inf_sub_tbl = _df_html_table(
+            [
+                "Indicator",
+                "Regim calendaristic (T-7)",
+                "Luni",
+                "RMSE",
+                "MAE",
+                "Random Walk",
+                "Vs. RW",
+            ],
+            srows,
+        )
+
+    # Compact GDP view: Excl. COVID & Full at T-7 vs Historical Mean (not COVID-inflated RW)
+    gdp_compact_rows: list[list[str]] = []
+    if not gdp_subperiods.empty:
+        sub_show = gdp_subperiods[
+            gdp_subperiods["model"].isin(["gdp_ensemble", "gdp_equal", "bridge"])
+            & (gdp_subperiods["target_id"] == "ins_gdp_qoq_sa")
+        ]
+        for _, r in sub_show.iterrows():
+            gdp_compact_rows.append(
+                [
+                    html.escape(str(r["label"])),
+                    html.escape(_MODEL_RO.get(r["model"], str(r["model"]))),
+                    str(int(r["n_obs"])),
+                    f"<strong>{float(r['rmse']):.3f} pp</strong>",
+                    f"{float(r['mae']):.3f} pp",
+                    f"{float(r['hist_mean_rmse']):.3f} pp",
+                    _badge_rel(r["rel_rmse_vs_hm"]),
+                    _badge_dm(r["dm_p_vs_hm"]),
+                ]
+            )
+    gdp_compact_tbl = _df_html_table(
         [
-            "Indicator",
-            "Moment estimare",
-            "Luni evaluate",
-            "Eroare model (RMSE)",
-            "Random Walk",
-            "AR(1)",
-            "Vs. Random Walk",
-            "Test DM (p-val)",
-            "Acoperire 80%",
+            "Subperioadă (PIB t/t SA · Semnal INS, T-7)",
+            "Model",
+            "Trim.",
+            "RMSE",
+            "MAE",
+            _abbr("Medie ist.", "Media istorică expansivă a PIB — benchmark-ul realist ex-COVID"),
+            "Vs. Medie ist.",
+            "DM p",
         ],
-        inf_rows,
+        gdp_compact_rows,
     )
 
-    gdp_sub = gdp_sum[
-        (gdp_sum["model"].isin(["gdp_ensemble", "bridge", "dfm", "midas"]))
-        & (gdp_sum["horizon_days"].isin([30, 14, 7]))
+    gdp_full_sub = gdp_sum[
+        (gdp_sum["model"].isin(["gdp_ensemble", "gdp_equal", "bridge", "dfm", "midas"]))
+        & (gdp_sum["horizon_days"].isin([30, 14, 7, 2]))
     ].reset_index(drop=True)
-    gdp_rows: list[list[str]] = []
+    gdp_full_rows: list[list[str]] = []
     gdp_hi: set[int] = set()
-    gdp_attrs: list[str] = []
-    for idx, r in gdp_sub.iterrows():
-        if r["model"] == "gdp_ensemble":
+    for idx, r in gdp_full_sub.iterrows():
+        if r["model"] in ("gdp_ensemble", "gdp_equal"):
             gdp_hi.add(int(idx))
-        gdp_attrs.append(
-            f'data-model="{html.escape(str(r["model"]))}" '
-            f'data-horizon="{int(r["horizon_days"])}"'
-        )
-        gdp_rows.append(
+        gdp_full_rows.append(
             [
                 html.escape(_TARGET_RO.get(r["target_id"], str(r["target_id"]))),
                 html.escape(_EVAL_RO.get(r["eval_target"], str(r["eval_target"]))),
-                f"T-{int(r['horizon_days'])} zile",
-                f"<strong>{html.escape(_MODEL_RO.get(r['model'], str(r['model'])))}</strong>"
-                if r["model"] == "gdp_ensemble"
-                else html.escape(_MODEL_RO.get(r["model"], str(r["model"]))),
+                f"T-{int(r['horizon_days'])}",
+                html.escape(_MODEL_RO.get(r["model"], str(r["model"]))),
                 f"<strong>{float(r['rmse']):.3f} pp</strong>",
-                f"{float(r['rw_rmse']):.3f} pp",
                 f"{float(r['hist_mean_rmse']):.3f} pp",
-                _badge_rel(r["rel_rmse_vs_rw"]),
                 _badge_rel(r["rel_rmse_vs_hm"]),
-                f"{float(r['cov_80']) * 100:.1f}%",
+                _badge_dm(r["dm_p_vs_hm"]),
+                f"{float(r['cov_80']) * 100:.0f}%",
             ]
         )
-    gdp_html_tbl = _df_html_table(
+    gdp_full_tbl = _df_html_table(
         [
             "Indicator",
-            "Tip adevăr INS",
-            "Moment",
+            "Adevăr INS",
+            "Orizont",
             "Model",
-            "Eroare model (RMSE)",
-            "Random Walk",
-            "Medie istorică",
-            "Vs. RW",
+            "RMSE",
+            "Medie ist.",
             "Vs. Medie",
-            "Acoperire 80%",
+            "DM p",
+            "Acop. 80%",
         ],
-        gdp_rows,
+        gdp_full_rows,
         highlight_rows=gdp_hi,
-        row_attrs=gdp_attrs,
-        table_id="gdp-acc-table",
     )
 
     now_rows: list[list[str]] = []
@@ -818,7 +1022,7 @@ def build_site(
                 ]
             )
     now_html_tbl = _df_html_table(
-        ["Indicator", "Perioadă țintă", "Calculat la", "Model", "Estimare", "Interval 80%"],
+        ["Indicator", "Perioadă țintă", "Salvat la", "Model", "Estimare", "Interval 80%"],
         now_rows,
     )
 
@@ -827,21 +1031,48 @@ def build_site(
         "față de luna anterioară."
         if cpi_curr.cpi_mom >= 0.05
         else (
-            f"Prețurile lunare sunt estimate să coboare ușor ({cpi_curr.cpi_mom:+.2f}% "
-            "față de luna anterioară)."
+            f"Prețurile lunare sunt estimate să coboare ușor ({cpi_curr.cpi_mom:+.2f}% m/m)."
             if cpi_curr.cpi_mom <= -0.05
             else f"Prețurile lunare rămân aproape stabile ({cpi_curr.cpi_mom:+.2f}% m/m)."
         )
     )
-    gdp_note = (
-        "Economia continuă să crească moderat trimestru-pe-trimestru, "
-        "confirmată de toate cele 3 modele."
-        if gdp_fcst.qoq_sa >= 0.1
-        else (
-            "Indicatorii lunari sugerează o stagnare sau ușoară contracție trimestrială."
-            if gdp_fcst.qoq_sa <= -0.1
-            else "Indicatorii lunari indică o evoluție aproape stagnantă trimestru-pe-trimestru."
+    if lo_gq < 0 < hi_gq:
+        gdp_note = (
+            f"Estimarea centrală indică {gdp_fcst.qoq_sa:+.2f}% t/t, dar intervalul "
+            f"de incertitudine 80% ({lo_gq:+.2f}% – {hi_gq:+.2f}%) include și valori negative."
         )
+    elif gdp_fcst.qoq_sa >= 0.1:
+        gdp_note = "Indicatorii lunari disponibili sugerează creștere trimestrială moderată."
+    else:
+        gdp_note = "Indicatorii lunari sugerează o evoluție slabă sau negativă."
+
+    n_real = int(regime_counts.get("real_vintages", 0))
+    n_proxy = int(regime_counts.get("proxy_lag", 0))
+    n_snap = int(regime_counts.get("snapshot_only", 0))
+
+    meta_desc = (
+        f"Nowcast live România: inflație {cpi_period_ro} ({cpi_curr.cpi_yoy:.2f}% an/an) "
+        f"și PIB {gdp_period_ro} ({gdp_fcst.qoq_sa:+.2f}% t/t) înaintea INS. "
+        f"Proiect open-source de {AUTHOR_NAME}."
+    )
+    og_title = (
+        f"Semnal — Inflație {cpi_curr.cpi_yoy:.2f}% ({cpi_period_ro}) "
+        f"&amp; PIB {gdp_fcst.qoq_sa:+.2f}% ({gdp_period_ro})"
+    )
+    ridge_pill = _abbr(
+        "Ridge 5 componente",
+        "Regresie Ridge separată pe 5 grupe de consum + calendar fiscal",
+    )
+    t7_abbr = _abbr("T-7", "Estimare calculată cu 7 zile înainte de comunicatul INS")
+    qoq_abbr = _abbr("t/t SA", "Trimestru-pe-trimestru ajustat sezonier")
+    kalman_abbr = _abbr(
+        "Kalman",
+        "Filtru Kalman ce măsoară impactul fiecărui indicator nou față de așteptare",
+    )
+    sub_hdr = (
+        f'<h3 class="subhead">Inflație IPC — luni normale vs. șocuri fiscale</h3>{inf_sub_tbl}'
+        if inf_sub_tbl
+        else ""
     )
 
     html_doc = f"""<!doctype html>
@@ -850,6 +1081,20 @@ def build_site(
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>Semnal — Nowcasting macroeconomic pentru România (IPC &amp; PIB)</title>
+  <meta name="description" content="{html.escape(meta_desc)}"/>
+  <meta name="author" content="{html.escape(AUTHOR_NAME)}"/>
+  <link rel="canonical" href="{SITE_URL}"/>
+  <meta property="og:type" content="website"/>
+  <meta property="og:url" content="{SITE_URL}"/>
+  <meta property="og:title" content="{og_title}"/>
+  <meta property="og:description" content="{html.escape(meta_desc)}"/>
+  <meta property="og:image" content="{SITE_URL}cards/cpi_card.png"/>
+  <meta property="og:image:width" content="1200"/>
+  <meta property="og:image:height" content="630"/>
+  <meta name="twitter:card" content="summary_large_image"/>
+  <meta name="twitter:title" content="Semnal — Nowcasting macroeconomic România"/>
+  <meta name="twitter:description" content="{html.escape(meta_desc)}"/>
+  <meta name="twitter:image" content="{SITE_URL}cards/cpi_card.png"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link
@@ -891,6 +1136,7 @@ def build_site(
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
     }}
+    abbr {{ text-decoration: underline dotted var(--subtle); cursor: help; }}
     @keyframes pulseRing {{
       0% {{ transform: scale(0.95); opacity: 0.7; }}
       70% {{ transform: scale(1.6); opacity: 0; }}
@@ -905,12 +1151,12 @@ def build_site(
       transform-origin: center;
       animation: pulseRing 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
     }}
-    .wrap {{ max-width: 1200px; margin: 0 auto; padding: 0 22px; }}
+    .wrap {{ max-width: 1180px; margin: 0 auto; padding: 0 22px; }}
     .topbar {{
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(7, 19, 36, 0.92);
+      background: rgba(7, 19, 36, 0.94);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid rgba(255, 255, 255, 0.09);
     }}
@@ -947,24 +1193,17 @@ def build_site(
       border: 2px solid #2dd4bf;
       animation: pulseRing 2.2s ease-out infinite;
     }}
-    .nav-links {{
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }}
+    .nav-links {{ display: flex; flex-wrap: wrap; gap: 4px; }}
     .nav-links a {{
       color: #cbd5e1;
       text-decoration: none;
       font-size: 13.5px;
       font-weight: 600;
-      padding: 6px 11px;
+      padding: 6px 10px;
       border-radius: 8px;
       transition: background 0.18s ease, color 0.18s ease;
     }}
-    .nav-links a:hover {{
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.09);
-    }}
+    .nav-links a:hover {{ color: #ffffff; background: rgba(255, 255, 255, 0.09); }}
     header.hero {{
       position: relative;
       overflow: hidden;
@@ -973,7 +1212,7 @@ def build_site(
         radial-gradient(520px 260px at 14% 85%, rgba(217, 119, 6, 0.16), transparent 70%),
         linear-gradient(135deg, #06101f 0%, #0d213f 56%, #122d4e 100%);
       color: #f8fafc;
-      padding: 40px 0 42px;
+      padding: 36px 0 42px;
       border-bottom: 1px solid #1e355b;
     }}
     header.hero::before {{
@@ -987,33 +1226,31 @@ def build_site(
     header.hero .wrap {{ position: relative; z-index: 1; }}
     .hero-eyebrow {{
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       color: #5eead4;
       margin-bottom: 10px;
     }}
+    .hero-author-link {{ color: #fde68a; text-decoration: none; }}
+    .hero-author-link:hover {{ text-decoration: underline; }}
     header.hero h1 {{
       margin: 0 0 10px;
-      font-size: clamp(26px, 3.2vw, 38px);
+      font-size: clamp(26px, 3.2vw, 37px);
       font-weight: 800;
       letter-spacing: -0.03em;
       line-height: 1.15;
     }}
-    header.hero p {{
-      margin: 0;
-      color: #cbd5e1;
-      max-width: 760px;
-      font-size: 16px;
-    }}
+    header.hero p {{ margin: 0; color: #cbd5e1; max-width: 780px; font-size: 15.5px; }}
     .meta-bar {{
-      margin-top: 20px;
+      margin-top: 18px;
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 9px;
       font-size: 13px;
       color: #e2e8f0;
       align-items: center;
@@ -1021,9 +1258,8 @@ def build_site(
     .meta-chip {{
       background: rgba(16, 37, 68, 0.78);
       border: 1px solid rgba(148, 163, 184, 0.22);
-      padding: 6px 13px;
+      padding: 5px 12px;
       border-radius: 999px;
-      backdrop-filter: blur(6px);
     }}
     .meta-chip.live {{
       background: rgba(45, 212, 191, 0.16);
@@ -1032,36 +1268,26 @@ def build_site(
       font-weight: 700;
     }}
     .brief-strip {{
-      margin: -16px auto 28px;
+      margin: -18px auto 26px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-left: 4px solid var(--teal);
       border-radius: 14px;
-      padding: 16px 20px;
+      padding: 15px 20px;
       box-shadow: 0 10px 26px rgba(7, 19, 36, 0.06);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
       position: relative;
       z-index: 5;
       animation: riseIn 0.45s ease both;
     }}
     .brief-title {{
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--teal);
       margin-bottom: 3px;
     }}
-    .brief-text {{
-      margin: 0;
-      font-size: 15px;
-      color: var(--ink);
-      font-weight: 500;
-    }}
+    .brief-text {{ margin: 0; font-size: 15px; color: var(--ink); font-weight: 500; }}
     .hl-amber {{
       background: var(--amber-soft);
       color: #92400e;
@@ -1076,8 +1302,8 @@ def build_site(
       border-radius: 6px;
       font-weight: 700;
     }}
-    main {{ padding: 28px 0 64px; }}
-    section {{ margin-bottom: 44px; }}
+    main {{ padding: 20px 0 64px; }}
+    section {{ margin-bottom: 42px; }}
     .section-head {{
       margin-bottom: 16px;
       display: flex;
@@ -1088,20 +1314,11 @@ def build_site(
       border-bottom: 1px solid var(--border);
       padding-bottom: 10px;
     }}
-    .section-head h2 {{
-      margin: 0;
-      font-size: 22px;
-      font-weight: 750;
-      letter-spacing: -0.02em;
-    }}
-    .section-sub {{
-      margin: 0;
-      color: var(--muted);
-      font-size: 14px;
-    }}
+    .section-head h2 {{ margin: 0; font-size: 21.5px; font-weight: 800; letter-spacing: -0.02em; }}
+    .section-sub {{ margin: 0; color: var(--muted); font-size: 14px; }}
     .grid-2 {{
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
       gap: 22px;
     }}
     .grid-3 {{
@@ -1149,13 +1366,10 @@ def build_site(
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.07em;
-      color: var(--teal);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
     }}
     .card-ipc .kicker {{ color: var(--amber); }}
     .card-gdp .kicker {{ color: var(--cobalt); }}
+    .tag-row {{ display: flex; gap: 6px; align-items: center; }}
     .model-tag {{
       font-size: 12px;
       font-weight: 600;
@@ -1163,6 +1377,16 @@ def build_site(
       background: var(--surface-alt);
       border: 1px solid var(--border);
       padding: 2px 9px;
+      border-radius: 999px;
+    }}
+    .exp-badge {{
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: var(--amber-soft);
+      color: #92400e;
+      padding: 2px 8px;
       border-radius: 999px;
     }}
     .hero-val-row {{
@@ -1180,11 +1404,7 @@ def build_site(
       font-variant-numeric: tabular-nums;
       color: var(--navy);
     }}
-    .big-unit {{
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--muted);
-    }}
+    .big-unit {{ font-size: 15.5px; font-weight: 600; color: var(--muted); }}
     .delta-pill {{
       display: inline-block;
       padding: 4px 10px;
@@ -1197,11 +1417,7 @@ def build_site(
     .delta-up {{ background: var(--coral-soft); color: var(--coral); }}
     .delta-down {{ background: var(--teal-soft); color: var(--teal); }}
     .delta-flat {{ background: var(--surface-alt); color: var(--muted); }}
-    .plain-note {{
-      margin: 0 0 16px;
-      font-size: 14.5px;
-      color: var(--muted);
-    }}
+    .plain-note {{ margin: 0 0 16px; font-size: 14px; color: var(--muted); }}
     .kpi-grid {{
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1217,12 +1433,12 @@ def build_site(
     .kpi-label {{
       font-size: 11.5px;
       color: var(--subtle);
-      font-weight: 600;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }}
     .kpi-val {{
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 700;
       color: var(--ink);
       margin-top: 2px;
@@ -1238,18 +1454,9 @@ def build_site(
       align-items: center;
     }}
     .leg-item {{ display: inline-flex; align-items: center; gap: 6px; }}
-    .sw-line {{ width: 16px; height: 3px; background: var(--teal); border-radius: 2px; }}
-    .sw-dash {{
-      width: 16px;
-      height: 0;
-      border-top: 2px dashed var(--navy);
-    }}
-    .sw-band {{
-      width: 14px;
-      height: 10px;
-      background: rgba(15, 118, 110, 0.18);
-      border-radius: 2px;
-    }}
+    .sw-line {{ width: 16px; height: 3px; border-radius: 2px; }}
+    .sw-dash {{ width: 16px; height: 0; border-top: 2px dashed var(--navy); }}
+    .sw-band {{ width: 14px; height: 10px; border-radius: 2px; }}
     .chart-wrap {{ position: relative; }}
     .chart-svg {{
       width: 100%;
@@ -1264,7 +1471,7 @@ def build_site(
       position: absolute;
       pointer-events: none;
       display: none;
-      background: rgba(11, 25, 44, 0.96);
+      background: rgba(7, 19, 36, 0.96);
       color: #f8fafc;
       padding: 8px 11px;
       border-radius: 8px;
@@ -1275,23 +1482,13 @@ def build_site(
       min-width: 175px;
       font-variant-numeric: tabular-nums;
     }}
-    .chart-hint {{
-      margin-top: 6px;
-      font-size: 12px;
-      color: var(--subtle);
-    }}
-    .actions {{
-      margin-top: auto;
-      padding-top: 14px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }}
+    .chart-hint {{ margin-top: 6px; font-size: 12px; color: var(--subtle); }}
+    .actions {{ margin-top: auto; padding-top: 14px; display: flex; flex-wrap: wrap; gap: 9px; }}
     .btn {{
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 8px 14px;
+      padding: 7px 13px;
       font-size: 13px;
       font-weight: 600;
       border-radius: 9px;
@@ -1299,7 +1496,7 @@ def build_site(
       color: var(--ink);
       text-decoration: none;
       background: var(--surface-alt);
-      transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+      transition: transform 0.15s ease, background 0.15s ease;
     }}
     .btn:hover {{ background: #eeeae1; transform: translateY(-1px); }}
     .btn-primary {{
@@ -1308,21 +1505,37 @@ def build_site(
       border-color: var(--navy);
       box-shadow: 0 3px 10px rgba(7, 19, 36, 0.15);
     }}
-    .btn-primary:hover {{
-      background: var(--navy-soft);
-      box-shadow: 0 6px 14px rgba(7, 19, 36, 0.22);
+    .btn-primary:hover {{ background: var(--navy-soft); }}
+    .mini-banner {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px 18px;
+      border-left: 4px solid var(--teal);
     }}
-    .card-title {{
-      margin: 0 0 4px;
-      font-size: 16.5px;
-      font-weight: 750;
-      color: var(--navy);
+    .banner-ipc {{ border-left-color: var(--amber); }}
+    .banner-gdp {{ border-left-color: var(--cobalt); }}
+    .banner-k {{
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--subtle);
     }}
-    .card-desc {{
-      margin: 0 0 16px;
+    .banner-v {{ font-size: 20px; font-weight: 800; color: var(--navy); margin: 3px 0; }}
+    .banner-v span {{ font-size: 13.5px; font-weight: 600; color: var(--muted); }}
+    .banner-s {{ font-size: 13px; color: var(--muted); }}
+    .callout-wait {{
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 14px 18px;
       font-size: 13.5px;
-      color: var(--muted);
+      color: #1e3a8a;
+      margin-bottom: 18px;
     }}
+    .card-title {{ margin: 0 0 4px; font-size: 16.5px; font-weight: 750; color: var(--navy); }}
+    .card-desc {{ margin: 0 0 16px; font-size: 13.5px; color: var(--muted); }}
     .div-list {{ display: flex; flex-direction: column; gap: 13px; }}
     .div-row {{ display: flex; flex-direction: column; gap: 5px; }}
     .div-head {{
@@ -1341,7 +1554,7 @@ def build_site(
       color: var(--subtle);
     }}
     .div-val {{
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
       font-size: 13px;
       font-weight: 700;
       white-space: nowrap;
@@ -1358,12 +1571,7 @@ def build_site(
       border-radius: 999px;
       overflow: hidden;
     }}
-    .div-half {{
-      flex: 1;
-      height: 100%;
-      display: flex;
-      align-items: center;
-    }}
+    .div-half {{ flex: 1; height: 100%; display: flex; align-items: center; }}
     .div-half.left {{ justify-content: flex-end; }}
     .div-half.right {{ justify-content: flex-start; }}
     .div-zero {{ width: 2px; height: 100%; background: #94a3b8; flex-shrink: 0; }}
@@ -1374,43 +1582,6 @@ def build_site(
     }}
     .div-fill.pos {{ background: linear-gradient(90deg, #f43f5e, #be123c); }}
     .div-fill.neg {{ background: linear-gradient(90deg, #0d9488, #14b8a6); }}
-    .ind-tag {{
-      display: inline-block;
-      padding: 2px 9px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-    }}
-    .tag-cpi {{ background: var(--amber-soft); color: #92400e; }}
-    .tag-gdp {{ background: var(--cobalt-soft); color: #1e40af; }}
-    .filter-row {{
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin: 26px 0 10px;
-    }}
-    .filter-row .subhead {{ margin: 0; }}
-    .pills {{ display: flex; flex-wrap: wrap; gap: 6px; }}
-    .pill-btn {{
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      font-family: inherit;
-      transition: all 0.15s ease;
-    }}
-    .pill-btn:hover {{ background: var(--surface-alt); color: var(--ink); }}
-    .pill-btn.active {{
-      background: var(--navy);
-      color: #ffffff;
-      border-color: var(--navy);
-    }}
     .card-foot-note {{
       margin-top: auto;
       padding-top: 14px;
@@ -1425,23 +1596,25 @@ def build_site(
       border-radius: 12px;
       padding: 18px 20px;
     }}
+    .kpi-mini.kpi-exp {{ border-top: 3px solid var(--amber); }}
     .kpi-mini-k {{
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
       color: var(--teal);
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }}
+    .kpi-mini.kpi-exp .kpi-mini-k {{ color: var(--amber); }}
     .kpi-mini-v {{
-      font-size: 28px;
+      font-size: 26px;
       font-weight: 800;
       color: var(--navy);
       margin: 4px 0;
       font-variant-numeric: tabular-nums;
     }}
-    .kpi-mini-v span {{ font-size: 14px; font-weight: 600; color: var(--subtle); }}
-    .kpi-mini-s {{ font-size: 13.5px; color: var(--muted); }}
-    .subhead {{ margin: 26px 0 10px; font-size: 17px; font-weight: 700; color: var(--navy); }}
+    .kpi-mini-v span {{ font-size: 13px; font-weight: 600; color: var(--subtle); }}
+    .kpi-mini-s {{ font-size: 13px; color: var(--muted); }}
+    .subhead {{ margin: 24px 0 10px; font-size: 16.5px; font-weight: 750; color: var(--navy); }}
     .glossary {{
       background: var(--surface);
       border: 1px solid var(--border);
@@ -1450,6 +1623,14 @@ def build_site(
       font-size: 13px;
       color: var(--muted);
       margin: 16px 0 6px;
+    }}
+    details.more-details {{ margin-top: 12px; }}
+    details.more-details summary {{
+      cursor: pointer;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--cobalt);
+      padding: 8px 2px;
     }}
     .table-wrap {{
       overflow-x: auto;
@@ -1460,47 +1641,64 @@ def build_site(
     table {{
       width: 100%;
       border-collapse: collapse;
-      font-size: 13.5px;
+      font-size: 13px;
       font-variant-numeric: tabular-nums;
     }}
-    th, td {{
-      padding: 10px 14px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-    }}
+    th, td {{ padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }}
     th {{
       background: var(--surface-alt);
       font-weight: 700;
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--muted);
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }}
     tr:last-child td {{ border-bottom: none; }}
     tr.row-hi td {{ background: #f0fdfa; }}
-    .badge-good {{
+    .badge-good, .badge-warn, .ind-tag {{
       display: inline-block;
       padding: 2px 8px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
-      background: var(--teal-soft);
-      color: var(--teal);
     }}
-    .badge-warn {{
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      background: var(--amber-soft);
-      color: #92400e;
+    .badge-good {{ background: var(--teal-soft); color: var(--teal); }}
+    .badge-warn {{ background: var(--amber-soft); color: #92400e; }}
+    .tag-cpi {{ background: var(--amber-soft); color: #92400e; }}
+    .tag-gdp {{ background: var(--cobalt-soft); color: #1e40af; }}
+    .author-card {{
+      background: linear-gradient(135deg, #071324 0%, #102544 100%);
+      color: #f8fafc;
+      border-radius: 16px;
+      padding: 26px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }}
+    .author-card h3 {{ margin: 0 0 6px; font-size: 20px; color: #ffffff; }}
+    .author-card p {{ margin: 0; color: #cbd5e1; max-width: 680px; font-size: 14.5px; }}
+    .author-links {{ display: flex; flex-wrap: wrap; gap: 10px; }}
+    .author-btn {{
+      display: inline-flex;
+      align-items: center;
+      padding: 9px 16px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-decoration: none;
+    }}
+    .author-btn.li {{ background: #2563eb; color: #ffffff; }}
+    .author-btn.gh {{
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
     }}
     footer {{
       border-top: 1px solid var(--border);
       background: var(--surface);
-      padding: 26px 0;
+      padding: 24px 0;
       font-size: 13.5px;
       color: var(--muted);
     }}
@@ -1517,54 +1715,62 @@ def build_site(
       <a class="brand" href="#top"><span class="brand-dot"></span>Semnal România</a>
       <div class="nav-links">
         <a href="#live">Estimări live</a>
+        <a href="#schedule">Istoric &amp; INS</a>
         <a href="#drivers">Ce mișcă estimarea</a>
-        <a href="#accuracy">Acuratețe</a>
-        <a href="#history">Istoric</a>
-        <a href="#method">Metodologie &amp; Date</a>
+        <a href="#accuracy">Backtest</a>
+        <a href="#author">Despre autor</a>
       </div>
     </div>
   </nav>
 
   <header class="hero" id="top">
     <div class="wrap">
-      <div class="hero-eyebrow">Inteligență macroeconomică deschisă · România</div>
+      <div class="hero-eyebrow">
+        Nowcasting macroeconomic open-source · de
+        <a class="hero-author-link" href="{AUTHOR_LINKEDIN}" target="_blank" rel="noopener">
+          {html.escape(AUTHOR_NAME)}
+        </a>
+      </div>
       <h1>Semnal — Nowcasting macroeconomic pentru România</h1>
-      <p>Estimări în timp real pentru inflație (IPC) și creșterea economiei (PIB) înainte de
-      comunicatele oficiale INS, construite cu date point-in-time fără bias retroactiv.</p>
+      <p>Estimări săptămânale pentru inflație (IPC) și creșterea PIB-ului înainte de
+      comunicatele INS, stocate cu istoric de publicare (*vintage*).</p>
       <div class="meta-bar">
         <span class="meta-chip live">LIVE · Actualizat la {_fmt_date_ro(origin)}</span>
-        <span class="meta-chip">{n_series} serii verificate · {n_obs:,} observații</span>
-        <span class="meta-chip">Ultimul IPC INS ({cpi_last_ro}): {last_cpi_yoy:.2f}% an/an</span>
-        <span class="meta-chip">Ultimul PIB INS ({gdp_last_ro}): {last_gdp_qoq:+.2f}% t/t</span>
+        <span class="meta-chip">
+          {n_series} serii · {n_real} vintage-uri reale, {n_proxy} proxy, {n_snap} snapshot
+        </span>
+        <span class="meta-chip">{n_obs:,} observații</span>
+        <span class="meta-chip">Ultimul IPC INS ({cpi_last_ro}): {last_cpi_yoy:.2f}%</span>
+        <span class="meta-chip">Ultimul PIB INS ({gdp_last_ro}): {last_gdp_qoq:+.2f}%</span>
       </div>
     </div>
   </header>
 
   <main class="wrap">
     <div class="brief-strip">
-      <div>
-        <div class="brief-title">Pe scurt azi ({_fmt_date_ro(origin)})</div>
-        <p class="brief-text">
-          Pentru <strong>{html.escape(cpi_period_ro)}</strong>, Semnal indică o inflație de
-          <span class="hl-amber">{cpi_curr.cpi_yoy:.2f}% an/an</span>
-          ({cpi_vs_ins:+.2f} pp vs. INS {cpi_last_ro}), iar pentru
-          <strong>{html.escape(gdp_period_ro)}</strong> o creștere PIB de
-          <span class="hl-cobalt">{gdp_fcst.qoq_sa:+.2f}% t/t</span>
-          ({gdp_fcst.yoy_sa:+.2f}% an/an).
-        </p>
-      </div>
+      <div class="brief-title">Pe scurt azi ({_fmt_date_ro(origin)})</div>
+      <p class="brief-text">
+        Pentru <strong>{html.escape(cpi_period_ro)}</strong>, Semnal indică o inflație de
+        <span class="hl-amber">{cpi_curr.cpi_yoy:.2f}% an/an</span>
+        ({cpi_vs_ins:+.2f} pp vs. INS {cpi_last_ro}), iar pentru
+        <strong>{html.escape(gdp_period_ro)}</strong> o creștere PIB <em>(experimental)</em> de
+        <span class="hl-cobalt">{gdp_fcst.qoq_sa:+.2f}% {qoq_abbr}</span>
+        ({gdp_fcst.yoy_sa:+.2f}% an/an).
+      </p>
     </div>
 
     <section id="live">
       <div class="section-head">
         <h2>Estimări live înaintea comunicatelor INS</h2>
-        <p class="section-sub">Fiecare estimare include banda de incertitudine empirică 80%.</p>
+        <p class="section-sub">
+          Fiecare estimare include banda empirică 80% din erorile backtest-ului.
+        </p>
       </div>
       <div class="grid-2">
         <article class="card card-ipc">
           <div class="card-top">
             <span class="kicker">Inflație IPC · {html.escape(cpi_period_ro)}</span>
-            <span class="model-tag">Ridge 5 componente</span>
+            <span class="model-tag">{ridge_pill}</span>
           </div>
           <div class="hero-val-row">
             <span class="big-num">{cpi_curr.cpi_yoy:.2f}%</span>
@@ -1582,7 +1788,7 @@ def build_site(
               <div class="kpi-val">{lo_y:.2f}% – {hi_y:.2f}%</div>
             </div>
             <div class="kpi-cell">
-              <div class="kpi-label">Schimbare în 7 zile</div>
+              <div class="kpi-label">Schimbare 7 zile (an/an)</div>
               <div class="kpi-val">{cpi_move_7d:+.2f} pp</div>
             </div>
             <div class="kpi-cell">
@@ -1592,7 +1798,7 @@ def build_site(
           </div>
           <div class="chart-legend">
             <span class="leg-item">
-              <span class="sw-line" style="background:#d97706;"></span>Estimare Semnal (T-7)
+              <span class="sw-line" style="background:#d97706;"></span>Estimare Semnal ({t7_abbr})
             </span>
             <span class="leg-item"><span class="sw-dash"></span>Realizat INS</span>
             <span class="leg-item">
@@ -1600,23 +1806,27 @@ def build_site(
             </span>
           </div>
           {svg_cpi_chart}
-          <div class="chart-hint">Mișcă cursorul (sau atinge graficul) pentru valorile lunare.</div>
+          <div class="chart-hint">Mișcă cursorul pe grafic pentru detalii lunare.</div>
           <div class="actions">
-            <a class="btn btn-primary" href="cards/cpi_card.svg" target="_blank">
-              Card LinkedIn IPC
+            <a class="btn btn-primary" href="cards/cpi_card.png" download="semnal_ipc.png">
+              Card LinkedIn (PNG)
             </a>
-            <a class="btn" href="data/inflation_backtest.csv">Descarcă backtest (CSV)</a>
+            <a class="btn" href="cards/cpi_card.svg" target="_blank">SVG</a>
+            <a class="btn" href="data/inflation_backtest.csv">Backtest (CSV)</a>
           </div>
         </article>
 
         <article class="card card-gdp">
           <div class="card-top">
             <span class="kicker">Creștere PIB · {html.escape(gdp_period_ro)}</span>
-            <span class="model-tag">Ansamblu 3 modele</span>
+            <div class="tag-row">
+              <span class="exp-badge">Experimental</span>
+              <span class="model-tag">3 modele</span>
+            </div>
           </div>
           <div class="hero-val-row">
             <span class="big-num">{gdp_fcst.qoq_sa:+.2f}%</span>
-            <span class="big-unit">trimestrial (t/t SA)</span>
+            <span class="big-unit">{qoq_abbr}</span>
           </div>
           <div class="delta-pill delta-down">
             Ritm anual echivalent: {gdp_fcst.yoy_sa:+.2f}% an/an SA
@@ -1632,8 +1842,10 @@ def build_site(
               <div class="kpi-val">{lo_gy:+.2f}% – {hi_gy:+.2f}%</div>
             </div>
             <div class="kpi-cell">
-              <div class="kpi-label">Modele (t/t)</div>
-              <div class="kpi-val">DFM {mq['dfm']:+.2f}% · Bridge {mq['bridge']:+.2f}%</div>
+              <div class="kpi-label">Cele 3 modele (t/t)</div>
+              <div class="kpi-val">
+                DFM {mq['dfm']:+.2f}% · Bridge {mq['bridge']:+.2f}% · MIDAS {mq['midas']:+.2f}%
+              </div>
             </div>
             <div class="kpi-cell">
               <div class="kpi-label">Ponderi ansamblu</div>
@@ -1650,31 +1862,43 @@ def build_site(
             </span>
           </div>
           {svg_gdp_chart}
-          <div class="chart-hint">
-            Mișcă cursorul (sau atinge graficul) pentru valorile trimestriale.
-          </div>
+          <div class="chart-hint">Mișcă cursorul pe grafic pentru detalii trimestriale.</div>
           <div class="actions">
-            <a class="btn btn-primary" href="cards/gdp_card.svg" target="_blank">
-              Card LinkedIn PIB
+            <a class="btn btn-primary" href="cards/gdp_card.png" download="semnal_pib.png">
+              Card LinkedIn (PNG)
             </a>
-            <a class="btn" href="data/gdp_backtest.csv">Descarcă backtest (CSV)</a>
+            <a class="btn" href="cards/gdp_card.svg" target="_blank">SVG</a>
+            <a class="btn" href="data/gdp_backtest.csv">Backtest (CSV)</a>
           </div>
         </article>
       </div>
     </section>
 
+    <section id="schedule">
+      <div class="section-head">
+        <h2>Următorul comunicat INS &amp; Istoric public live</h2>
+        <p class="section-sub">
+          Fiecare estimare live este salvată cu marcaj de timp în
+          <code>nowcasts.parquet</code> înaintea publicării INS.
+        </p>
+      </div>
+      {live_board_html}
+      {now_html_tbl}
+    </section>
+
     <section id="drivers">
       <div class="section-head">
-        <h2>De ce estimează modelul asta?</h2>
+        <h2>Ce determină și ce a mișcat estimarea?</h2>
         <p class="section-sub">
-          Roșu = împinge estimarea în sus · Verde = trage estimarea în jos.
+          Roșu = împinge în sus · Verde = trage în jos
+          (componentele 7 zile includ și surpriza comunicatului INS anterior).
         </p>
       </div>
       <div class="grid-3">
         <article class="card">
           <h3 class="card-title">Structura inflației lunare ({html.escape(cpi_period_ro)})</h3>
           <p class="card-desc">
-            Contribuția fiecărui coș la ritmul lunar estimat de {cpi_curr.cpi_mom:+.2f}%.
+            Contribuția fiecărei grupe la ritmul lunar estimat de {cpi_curr.cpi_mom:+.2f}% m/m.
           </p>
           {cpi_contrib_html}
           <div class="card-foot-note">
@@ -1683,26 +1907,25 @@ def build_site(
         </article>
 
         <article class="card">
-          <h3 class="card-title">Ce a mișcat IPC în ultimele 7 zile</h3>
+          <h3 class="card-title">Ce a mișcat IPC an/an (ultimele 7 zile)</h3>
           <p class="card-desc">
-            Efectul datelor noi (carburanți, curs, energie, așteptări) asupra estimării anuale.
+            Reconciliere exactă în pp pe rata anuală: surpriza INS anterioară + datele noi.
           </p>
           {cpi_move_html}
           <div class="card-foot-note">
-            Variație netă 7 zile: <strong>{cpi_move_7d:+.2f} pp</strong>
+            Variație totală an/an (7 zile): <strong>{cpi_move_7d:+.2f} pp</strong>
           </div>
         </article>
 
         <article class="card">
-          <h3 class="card-title">Știri PIB în ultimele 7 zile</h3>
+          <h3 class="card-title">Știri {kalman_abbr} PIB (7 zile)</h3>
           <p class="card-desc">
-            Impactul seriilor lunare noi asupra factorului Kalman pentru
+            Impactul indicatorilor lunari noi asupra estimării pentru
             {html.escape(gdp_period_ro)}.
           </p>
           {gdp_news_html}
           <div class="card-foot-note">
-            Impact net Kalman: <strong>{gdp_news_net:+.3f} pp</strong> ·
-            MIDAS: <strong>{mq['midas']:+.2f}%</strong>
+            Impact net Kalman: <strong>{gdp_news_net:+.3f} pp</strong>
           </div>
         </article>
       </div>
@@ -1710,66 +1933,62 @@ def build_site(
 
     <section id="accuracy">
       <div class="section-head">
-        <h2>Cât de precis este Semnal? (out-of-sample 2016–2026)</h2>
+        <h2>Acuratețe în backtest istoric (simulat 2016–2026)</h2>
         <p class="section-sub">
-          Evaluare strictă cu date disponibile la momentul estimării (fără look-ahead).
+          Evaluare out-of-sample simulată (nu estimări live); PIB-ul este <em>Experimental</em>.
         </p>
       </div>
-      {_metric_summary_cards(inf_sum, gdp_sum)}
+      {_accuracy_summary_cards(inf_sum, gdp_subperiods)}
       <div class="glossary">
-        <strong>Cum citești tabelul:</strong>
-        <strong>RMSE</strong> = eroarea medie în puncte procentuale (mai mic = mai bine) ·
-        <strong>Vs. Random Walk &lt; 1.00×</strong> = bate prognoza naivă (ultimul INS) ·
-        <strong>★</strong> = diferență statistic semnificativă (Diebold-Mariano, p &lt; 0.05).
+        <strong>Cum citești metricile:</strong>
+        {_abbr('RMSE', 'Eroarea pătratică medie în pp — penalizează deviațiile mari')} ·
+        {_abbr('MAE', 'Eroarea medie absolută în pp')} ·
+        <strong>Vs. benchmark &lt; 1.00×</strong> = bate benchmark-ul ·
+        <strong>★</strong> = diferență semnificativă (<em>Diebold-Mariano</em> p &lt; 0.05).
       </div>
-      <h3 class="subhead">Inflație IPC — model pe 5 componente + calendar fiscal</h3>
+      <h3 class="subhead">Inflație IPC — orizont principal (T-7 &amp; T-30)</h3>
       {inf_html_tbl}
-      <div class="filter-row">
-        <h3 class="subhead">PIB — Bridge, Almon MIDAS, DFM Kalman și Ansamblu</h3>
-        <div class="pills" id="gdp-filters">
-          <button type="button" class="pill-btn active" data-filter="all">Toate</button>
-          <button type="button" class="pill-btn" data-filter="ensemble">Doar Ansamblu</button>
-          <button type="button" class="pill-btn" data-filter="t7">Doar T-7 zile</button>
-        </div>
-      </div>
-      {gdp_html_tbl}
-    </section>
-
-    <section id="history">
-      <div class="section-head">
-        <h2>Istoric public al estimărilor salvate</h2>
-        <p class="section-sub">
-          Arhivă timestampată din <code>nowcasts.parquet</code> pentru verificare retroactivă.
-        </p>
-      </div>
-      {now_html_tbl}
+      <details class="more-details">
+        <summary>Vezi toate orizonturile IPC (T-30, T-14, T-7, T-2)</summary>
+        {inf_full_tbl}
+      </details>
+      {sub_hdr}
+      <h3 class="subhead">PIB (Experimental) — Excl. COVID vs. Media istorică</h3>
+      {gdp_compact_tbl if gdp_compact_rows else gdp_full_tbl}
+      <details class="more-details">
+        <summary>
+          Vezi toate cele {len(gdp_full_rows)} combinații PIB (modele, T-30/14/7/2, revizuiri)
+        </summary>
+        {gdp_full_tbl}
+      </details>
     </section>
 
     <section id="method">
       <div class="section-head">
         <h2>Metodologie &amp; Date deschise</h2>
         <p class="section-sub">
-          Cod deschis (MIT) și date publice (CC-BY 4.0) actualizate săptămânal.
+          Transparență totală asupra limitărilor, decalajelor de publicare și datelor.
         </p>
       </div>
       <div class="grid-3">
         <div class="card">
-          <h3 class="card-title">Fără „privit în viitor” (Vintage)</h3>
+          <h3 class="card-title">Transparența vintage-urilor</h3>
           <p class="card-desc">
-            Revizuirile PIB sunt păstrate cu data exactă a publicării. Seriile fără arhivă
-            de revizuiri primesc automat decalajul calendaristic real.
+            Din {n_series} serii: <strong>{n_real}</strong> au istoric real de publicare
+            (INS IPC/PIB/comerț/industrie, BNR, EC Oil), <strong>{n_proxy}</strong> au lag proxy
+            și <strong>{n_snap}</strong> sunt snapshot-uri blocate prin lag calendaristic.
           </p>
         </div>
         <div class="card">
-          <h3 class="card-title">Calendar fiscal explicit</h3>
+          <h3 class="card-title">Calendar fiscal &amp; ANRE</h3>
           <p class="card-desc">
-            Modificările de TVA, accize la carburanți și plafoane la energie sunt separate
-            de inflația de bază folosind
-            <a href="data/administrative_measures.csv">calendarul de măsuri</a>.
+            TVA, accizele și deciziile pe energie folosesc atât <code>announced_date</code>,
+            cât și <code>effective_date</code> din
+            <a href="data/administrative_measures.csv">calendarul oficial</a>.
           </p>
         </div>
         <div class="card">
-          <h3 class="card-title">Date deschise (CSV)</h3>
+          <h3 class="card-title">Date deschise (CC-BY 4.0)</h3>
           <p class="card-desc">
             <a href="data/nowcasts.csv">nowcasts.csv</a> ·
             <a href="data/inflation_backtest.csv">inflation_backtest.csv</a> ·
@@ -1779,12 +1998,34 @@ def build_site(
         </div>
       </div>
     </section>
+
+    <section id="author">
+      <div class="author-card">
+        <div>
+          <h3>Despre autor — {html.escape(AUTHOR_NAME)}</h3>
+          <p>
+            Proiect open-source de macroeconometrie aplicată și data science pe date românești.
+            Public estimări săptămânale pentru inflație și PIB cu arhivă verificabilă public
+            înaintea comunicatelor INS.
+          </p>
+        </div>
+        <div class="author-links">
+          <a class="author-btn li" href="{AUTHOR_LINKEDIN}" target="_blank" rel="noopener">
+            LinkedIn
+          </a>
+          <a class="author-btn gh" href="{AUTHOR_GITHUB}" target="_blank" rel="noopener">
+            GitHub Repo
+          </a>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="wrap">
-      Semnal România • Cod MIT • Date CC-BY 4.0 •
-      <a href="https://github.com/cosmin1108/Semnal">GitHub cosmin1108/Semnal</a>
+      Semnal România • Autor:
+      <a href="{AUTHOR_LINKEDIN}" target="_blank" rel="noopener">{html.escape(AUTHOR_NAME)}</a>
+      • Cod MIT • Date CC-BY 4.0
     </div>
   </footer>
 
@@ -1863,32 +2104,10 @@ def build_site(
               obs.unobserve(e.target);
             }}
           }});
-        }}, {{ threshold: 0.15 }});
+        }}, {{ threshold: 0.1 }});
         document.querySelectorAll('.div-list').forEach(function (list) {{ obs.observe(list); }});
       }} else {{
         fillAll();
-      }}
-
-      var filterWrap = document.getElementById('gdp-filters');
-      var gdpTable = document.getElementById('gdp-acc-table');
-      if (filterWrap && gdpTable) {{
-        filterWrap.querySelectorAll('.pill-btn').forEach(function (btn) {{
-          btn.addEventListener('click', function () {{
-            filterWrap.querySelectorAll('.pill-btn').forEach(function (b) {{
-              b.classList.remove('active');
-            }});
-            btn.classList.add('active');
-            var mode = btn.getAttribute('data-filter');
-            gdpTable.querySelectorAll('tbody tr').forEach(function (tr) {{
-              var m = tr.getAttribute('data-model');
-              var h = tr.getAttribute('data-horizon');
-              var visible = mode === 'all'
-                || (mode === 'ensemble' && m === 'gdp_ensemble')
-                || (mode === 't7' && h === '7');
-              tr.style.display = visible ? '' : 'none';
-            }});
-          }});
-        }});
       }}
     }})();
   </script>

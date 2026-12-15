@@ -1,4 +1,4 @@
-# Raport Etapa 4 — Modelele de PIB (Bridge, MIDAS, DFM Kalman & Ansamblu)
+# Modelele de PIB — Bridge, MIDAS, DFM Kalman & Ansamblu (Experimental)
 
 Generat din `data/semnal.duckdb` cu `semnal gdp --save --live`.
 Fiecare model consumă exclusiv serii `as_of(...)` / *pseudo-real-time* la orizonturile `T-30`, `T-14`, `T-7` și `T-2` înaintea comunicatului INS și este evaluat atât pe prima estimare (`first_release` / *semnal*), cât și pe seria revizuită (`latest`).
