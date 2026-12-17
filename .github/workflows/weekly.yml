@@ -2,12 +2,8 @@ name: Scheduled ingest and nowcast
 
 on:
   schedule:
-    # Weekly Monday digest (06:30 UTC)
-    - cron: "30 6 * * 1"
-    # INS CPI / GDP release window (days 10-15 monthly, 08:30 UTC after 09:00 EET press releases)
-    - cron: "30 8 10-15 * *"
-    # EC Economic Sentiment release window (days 27-30 monthly, 11:30 UTC)
-    - cron: "30 11 27-30 * *"
+    # Weekdays (Mon-Fri) at 11:30 UTC (13:30 EET), after INS (09:00), EC Oil (Thu), and BNR FX (13:00).
+    - cron: "30 11 * * 1-5"
   workflow_dispatch:
 
 permissions:

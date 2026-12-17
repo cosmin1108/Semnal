@@ -59,7 +59,7 @@ uv run semnal build-site --out site   # site-ul static, cardurile și CSV-urile
 
 Alte comenzi: `semnal status`, `semnal audit --full`, `semnal benchmark --save`.
 
-Rularea automată (`.github/workflows/weekly.yml`) pornește lunea, în zilele 10–15 ale lunii (comunicatele INS) și în zilele 27–30 (anchetele Comisiei Europene), apoi publică site-ul prin GitHub Pages.
+Rularea automată (`.github/workflows/weekly.yml`) pornește în fiecare zi lucrătoare (luni–vineri, `11:30 UTC` / `13:30` ora României), apoi publică site-ul prin GitHub Pages.
 
 ```text
 src/semnal/
